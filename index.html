@@ -1073,7 +1073,7 @@ window.addEventListener("popstate", (e) => {
 
 // ---------- lots list (dashboard) ----------
 async function viewLots(main) {
-  if (isAdmin()) { try { const cl = await fetchAll(() => sb.from("pl_cargo_lines").select("lot_id,carton_no").not("lot_id", "is", null).order("lot_id")); S.cargoCtn = {}; cl.forEach(x => (S.cargoCtn[x.lot_id] = S.cargoCtn[x.lot_id] || []).push(x.carton_no)); } catch {} }
+  { try { const cl = await q(sb.rpc("pl_lot_cartons")); S.cargoCtn = {}; cl.forEach(x => (S.cargoCtn[x.lot_id] = S.cargoCtn[x.lot_id] || []).push(x.carton_no)); } catch {} }
   const lots = await q(sb.from("pl_lots").select("*, pl_lot_items(qty,received_qty,line_type,product_name,color,carton_no)").order("created_at", { ascending: false }));
   const pcs = (l) => l.pl_lot_items.reduce((a, i) => a + i.qty, 0);
   const stage = (l) => l.locked ? "done" : (l.status === "arrived" || l.received_at) ? "work" : "coming";
