@@ -428,6 +428,7 @@
   .cg-ro ::placeholder{color:transparent!important} .cg-ro input[type=checkbox]{visibility:hidden}
   .cg-wh{font-size:12.5px;margin-top:6px;line-height:1.6} .cg-wh .btn{padding:2px 8px;font-size:12px;margin-left:4px}
   .cgship{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--pri) 10%,transparent);font-size:14px} .cgship b{font-size:17px}
+  .kgw{color:var(--warn,#b45309);font-size:13px} .kgw:empty{display:none}
   .ro-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,var(--pri) 12%,transparent);color:var(--pri);margin-right:8px}
   .cg-ro input:disabled,.cg-ro select:disabled{opacity:1;color:inherit;background:transparent;border-color:transparent;-webkit-text-fill-color:currentColor;appearance:none;-webkit-appearance:none}
   .modal{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:80;display:grid;place-items:center;padding:16px}
@@ -1318,7 +1319,7 @@ function pricingHtml(P, lc, hidden, cg) {
     <p class="mute">খরচ/পিস = ইউয়ান দাম × রেট + শিপিং/পিস (ওজন × প্রতি কেজি খরচ) + অন্যান্য খরচের ভাগ। বিক্রয়মূল্য = খরচ × (১ + লাভ%), ৫ টাকায় রাউন্ড করা। কোনো পণ্যের লাভ % ফাঁকা রাখলে সাধারণ লাভ % ধরা হবে। নিজে দাম বসাতে চাইলে “নিজের দাম” ঘরে লিখুন।</p></details>
     <div class="totals ptot" style="margin-top:12px">
       <span>পণ্যের দাম (চায়না): <b id="t-goods">${tk(P.goodsBdt)}</b></span>
-      <span>শিপিং: <b id="t-ship">${tk(P.shipTotal)}</b> (<span id="t-kg">${fmt(P.totalKg)}</span> কেজি)</span>
+      <span>শিপিং: <b id="t-ship">${tk(P.shipTotal)}</b> (<span id="t-kg">${fmt(P.totalKg)}</span> কেজি)</span><span id="t-kgw" class="kgw"></span>
       <span>চায়না এক্সপ্রেস: <b id="t-exp">${tk(P.expBdt)}</b></span>
       <span>অন্যান্য: <b id="t-extra">${tk(P.extra)}</b></span>
       <span>মোট খরচ: <b id="t-cost">${tk(P.totalCost)}</b></span>
@@ -1402,6 +1403,8 @@ function bindPricing(main, lot, items, costs, lc) {
     const eh = main.querySelector("#exphint");
     if (eh) eh.innerHTML = P2.expBdt ? `= <b>${tk(P2.expBdt)}</b> · ${P2.expMode === "weight" ? "ভারী পণ্যে বেশি, হালকায় কম" : P2.expMode === "value" ? "দামি পণ্যে বেশি, সস্তায় কম" : `প্রতি পিসে <b>${tk(P2.expBdt / (P2.totalQ || 1))}</b>`}${main.querySelector("#cs2").value === "auto" && P2.expMode === "pcs" ? " (ওজন দেওয়া নেই, তাই পিস অনুযায়ী)" : ""}` : "";
     set("#t-cgk", P2.perKg ? tk(P2.perKg) + "/কেজি" : "পিস অনুযায়ী");
+    const cgk = lot._cg?.kg || 0;
+    set("#t-kgw", P2.cargoShip && cgk && Math.abs(P2.totalKg - cgk) > 0.05 ? `⚠️ লাইনের ওজন মিলে ${fmt(P2.totalKg, 2)} কেজি, কার্গো বিলে ${fmt(cgk, 2)} কেজি — শিপিং তবুও মোট ${tk(P2.cargoShip)}-ই থাকছে, ওজনের অনুপাতে ভাগ হচ্ছে` : "");
     set("#t-goods", tk(P2.goodsBdt)); set("#t-ship", tk(P2.shipTotal)); set("#t-kg", fmt(P2.totalKg)); set("#t-extra", tk(P2.extra));
     set("#t-cost", tk(P2.totalCost)); set("#t-sell", tk(P2.totalSell)); set("#t-prof", tk(P2.totalSell - P2.totalCost));
     const pf = main.querySelector("#t-prof"); if (pf) pf.style.color = P2.totalSell - P2.totalCost >= 0 ? "var(--pri)" : "var(--bad)";
