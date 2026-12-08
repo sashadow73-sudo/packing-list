@@ -2520,8 +2520,9 @@ function parseCargoSheet(text) {
     if (c.length < 3) c = line.trim().split(/\s{2,}|\s(?=\d)/);
     c = c.map(x => String(x ?? "").trim());
     if (/lot\s*no|carton/i.test(c.join(" ")) && !/^\d/.test(c[0])) {
-      const f = (re) => c.findIndex(x => re.test(x));
-      H = { lot: f(/lot\s*no/i), type: f(/^type/i), ctn: f(/carton|item/i), amt: f(/bill|amount|taka|৳/i), rem: f(/remark/i), trk: f(/track|ট্র্যাক/i), wt: f(/weight|kg|ওজন/i), rate: f(/^rate|রেট/i) };
+      const f = (re, not) => c.findIndex(x => re.test(x) && !(not && not.test(x)));
+      // "Rate (৳/kg)"-এর মতো কলাম যেন বিল বা ওজন হিসেবে ধরা না পড়ে
+      H = { lot: f(/lot\s*no/i), type: f(/^type/i), ctn: f(/carton|item/i), amt: f(/bill|amount|taka|টাকা|বিল|৳/i, /rate|রেট|\/\s*kg|প্রতি/i), rem: f(/remark/i), trk: f(/track|ট্র্যাক/i), wt: f(/weight|kg|ওজন/i, /rate|রেট|৳|\/\s*kg/i), rate: f(/rate|রেট|\/\s*kg/i, /total|মোট/i) };
       return;
     }
     if (!c[0] && !c[2]) return;
@@ -2532,7 +2533,10 @@ function parseCargoSheet(text) {
     const trk = H && H.trk >= 0 ? c[H.trk] : (c.find((x, i) => i > 2 && isTrk(x)) || "");
     const nOrNull = (x) => { const v = String(x || "").replace(/[,৳\s]|kg/gi, ""); return v === "" || isNaN(+v) ? null : +v; };
     const wt = H && H.wt >= 0 ? nOrNull(c[H.wt]) : null, rt = H && H.rate >= 0 ? nOrNull(c[H.rate]) : null;
-    rows.push({ weight_kg: wt, rate: rt, cargo_lot: g("lot", 0), line_type: g("type", 1), carton_no: g("ctn", 2), amount: amtRaw === "" || isNaN(+amtRaw) ? null : +amtRaw, remarks: isTrk(g("rem", 4)) ? "" : g("rem", 4), sheet_status: isTrk(st) ? "" : st, tracking_no: normTrk(trk) });
+    let amt = amtRaw === "" || isNaN(+amtRaw) ? null : +amtRaw;
+    // ওজন আর রেট থাকলে বিল = ওজন × রেট (বিল ঘরে ভুলে রেট বসে গেলেও ঠিক হবে)
+    if (wt > 0 && rt > 0 && (amt == null || amt === rt)) amt = Math.round(wt * rt);
+    rows.push({ weight_kg: wt, rate: rt, cargo_lot: g("lot", 0), line_type: g("type", 1), carton_no: g("ctn", 2), amount: amt, remarks: isTrk(g("rem", 4)) ? "" : g("rem", 4), sheet_status: isTrk(st) ? "" : st, tracking_no: normTrk(trk) });
   });
   return rows.filter(r => r.cargo_lot && r.carton_no);
 }
