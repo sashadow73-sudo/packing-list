@@ -2525,8 +2525,13 @@ function parseCargoSheet(text) {
   return rows.filter(r => r.cargo_lot && r.carton_no);
 }
 // প্যাকিং লিস্টের ট্র্যাকিং (একটা লটে কয়েকটা থাকতে পারে) → লট
+// কার্গো বিলের জন্য দুই ব্র্যান্ডের সব লট (Zapai অ্যাডমিনও Kido-র ট্র্যাকিং মেলাতে পারবে)
+async function cargoLots() {
+  try { const r = await q(sb.rpc("pl_cargo_lot_index")); if (Array.isArray(r)) return r; } catch {}
+  return await q(sb.from("pl_lots").select("id,title,lot_no,order_no,brand,created_at").order("created_at", { ascending: false }).limit(1000));
+}
 async function trkIndex() {
-  const lots = await q(sb.from("pl_lots").select("id,title,lot_no,order_no,brand,created_at").order("created_at", { ascending: false }).limit(1000));
+  const lots = await cargoLots();
   const m = {};
   lots.forEach(l => String(l.lot_no || "").split(/[,\s/;|]+/).map(normTrk).filter(t => t.length >= 6).forEach(t => { if (!m[t]) m[t] = l; }));
   return { lots, find: (t) => m[normTrk(t)] || null };
@@ -2729,7 +2734,7 @@ async function viewCargoBill(main) {
   const [bill, cos, lots] = await Promise.all([
     q(sb.from("pl_cargo_bills").select("*").eq("id", S.cargoBill).single()),
     q(sb.from("pl_cargo_cos").select("id,name").order("created_at")),
-    q(sb.from("pl_lots").select("id,title,lot_no,order_no,brand,created_at").order("created_at", { ascending: false }).limit(300)),
+    cargoLots(),
   ]);
   let L = await q(sb.from("pl_cargo_lines").select("*").eq("bill_id", bill.id).order("position"));
   const TI = await trkIndex();
