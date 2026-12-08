@@ -1140,7 +1140,7 @@ async function viewLots(main) {
 // খরচ/পিস = ইউয়ান দাম × রেট + (ওজন গ্রাম ÷ ১০০০ × প্রতি কেজি শিপিং) + অন্যান্য খরচের ভাগ
 // মোট ওজন না লিখলে কার্গো বিলের ওজন ধরা হবে
 // কার্গো বিলের টাকা থাকলে সেটাই আসল শিপিং খরচ (প্রতি কেজি রেটের বদলে)
-const lcEff = (lc, lot) => ({ ...(lc || {}), total_weight_kg: num(lc?.total_weight_kg) || lot?._cg?.kg || 0, cargo_ship_bdt: lot?._cg?.amt || 0 });
+const lcEff = (lc, lot) => ({ ...(lc || {}), total_weight_kg: num(lc?.total_weight_kg) || lot?._cg?.kg || 0, cargo_ship_bdt: lot?._cg?.amt || 0, cargo_kg: lot?._cg?.kg || 0 });
 function pricing(items, costs, lotCost, settings, received) {
   const rate = lotCost?.cny_rate ?? settings.cny_rate;
   const perKg = lotCost?.shipping_per_kg ?? settings.shipping_per_kg;
@@ -1162,13 +1162,15 @@ function pricing(items, costs, lotCost, settings, received) {
   const sumVal = items.reduce((a, i) => a + num(costs[i.id]?.unit_price_cny) * Q(i), 0);
   const expMode = split === "value" ? (sumVal ? "value" : "pcs") : split === "pcs" ? "pcs" : (sumKg ? "weight" : "pcs");
   const expPcOf = (i) => !expBdt ? 0 : expMode === "weight" ? expBdt * kgOf(i) / sumKg : expMode === "value" ? expBdt * num(costs[i.id]?.unit_price_cny) / sumVal : (totalQ ? expBdt / totalQ : 0);
-  const cargoShip = num(lotCost?.cargo_ship_bdt);
+  const cargoShip = num(lotCost?.cargo_ship_bdt), cargoKg = num(lotCost?.cargo_kg);
+  // কার্গো বিলের আসল রেট (৳/কেজি) = বিল ÷ কার্টনের ওজন; প্রতি পিসের শিপিং = পিসের ওজন × এই রেট
+  const cargoRate = cargoShip && cargoKg ? cargoShip / cargoKg : 0;
   const rows = items.map(i => {
     const c = costs[i.id] || {};
     const cny = num(c.unit_price_cny);
     const hasW = c.weight_g != null && c.weight_g !== "";
     const kgPc = hasW ? num(c.weight_g) / 1000 : restKgPerPc;
-    const ship = cargoShip ? (sumKg ? cargoShip * kgPc / sumKg : (totalQ ? cargoShip / totalQ : 0)) : kgPc * perKg;
+    const ship = cargoRate ? kgPc * cargoRate : cargoShip ? (sumKg ? cargoShip * kgPc / sumKg : (totalQ ? cargoShip / totalQ : 0)) : kgPc * perKg;
     const m = c.margin_pct != null && c.margin_pct !== "" ? num(c.margin_pct) : margin;
     const exp = expPcOf(i);
     const cost = cny * rate + ship + extraPerPc + exp;
@@ -1180,7 +1182,7 @@ function pricing(items, costs, lotCost, settings, received) {
   const totalKg = rows.reduce((a, r) => a + r.kgPc * r.q, 0);
   const totalCost = goodsBdt + shipTotal + extra + expBdt;
   const totalSell = rows.reduce((a, r) => a + r.sell * r.q, 0);
-  return { rate, perKg: cargoShip ? (sumKg ? cargoShip / sumKg : 0) : perKg, cargoShip, margin, weight, extra, extraPerPc, expCny, expBdt, expMode, split, totalQ, totalKg, shipTotal, rows, goodsBdt, totalCost, totalSell, received };
+  return { rate, perKg: cargoRate || (cargoShip ? (sumKg ? cargoShip / sumKg : 0) : perKg), cargoShip, margin, weight, extra, extraPerPc, expCny, expBdt, expMode, split, totalQ, totalKg, shipTotal, rows, goodsBdt, totalCost, totalSell, received };
 }
 
 // ---------- lot detail ----------
@@ -1302,7 +1304,7 @@ function pricingHtml(P, lc, hidden, cg) {
     <div class="row" style="margin-bottom:10px"><h2 style="margin:0">💰 প্রাইসিং (শুধু অ্যাডমিন দেখছেন)</h2><span class="sp"></span><button class="btn ghost sm" id="pexp">⬇️ দামের তালিকা (Excel)</button></div>
     <div class="bigin">
       <div><label><span class="lg">💱 এক্সচেঞ্জ রেট (১ ¥ = ? ৳)</span><span class="sh">💱 ১¥ = ৳</span></label><input id="r" type="number" step="0.01" value="${lc?.cny_rate ?? S.settings.cny_rate}"></div>
-      <div><label><span class="lg">🚚 শিপিং খরচ প্রতি কেজি (৳)</span><span class="sh">🚚 শিপিং/কেজি</span></label><input id="k" type="number" step="0.01" value="${lc?.shipping_per_kg ?? S.settings.shipping_per_kg}" ${P.cargoShip ? `disabled title="কার্গো বিল থেকে হিসাব হচ্ছে" style="display:none"` : ""}>${P.cargoShip ? `<div class="cgship">🚢 কার্গো বিল থেকে: <b id="t-cgk">${P.perKg ? tk(P.perKg) + "/কেজি" : "পিস অনুযায়ী"}</b><span class="mute">মোট ${tk(P.cargoShip)}</span></div>` : ""}</div>
+      <div><label><span class="lg">🚚 শিপিং খরচ প্রতি কেজি (৳)</span><span class="sh">🚚 শিপিং/কেজি</span></label><input id="k" type="number" step="0.01" value="${lc?.shipping_per_kg ?? S.settings.shipping_per_kg}" ${P.cargoShip ? `disabled title="কার্গো বিল থেকে হিসাব হচ্ছে" style="display:none"` : ""}>${P.cargoShip ? `<div class="cgship">🚢 কার্গো বিল থেকে: <b id="t-cgk">${P.perKg ? tk(P.perKg) + "/কেজি" : "পিস অনুযায়ী"}</b><span class="mute">বিল ${tk(P.cargoShip)} · প্রতি পিস = ওজন × রেট</span></div>` : ""}</div>
       <div><label><span class="lg">📈 লাভ % (সব পণ্যে)</span><span class="sh">📈 লাভ %</span></label><input id="m" type="number" step="0.5" value="${lc?.margin_pct ?? S.settings.margin_pct}"></div>
     </div>
     <div class="expbox">
@@ -1312,7 +1314,7 @@ function pricingHtml(P, lc, hidden, cg) {
     </div>
     <div class="grid pr2" style="margin-top:10px">
       <div><label><span class="lg">অন্যান্য খরচ (৳) — কাস্টমস, ভাড়া ইত্যাদি</span><span class="sh">অন্যান্য খরচ ৳</span></label><input id="x" type="number" step="1" value="${P.extra || ""}"></div>
-      <div><label><span class="lg">মোট ওজন (কেজি) — ঐচ্ছিক</span><span class="sh">মোট ওজন কেজি</span></label><input id="w" type="number" step="0.01" value="${num(lc?.total_weight_kg) || ""}" placeholder="${cg?.kg ? fmt(cg.kg, 2) + " (কার্গো বিল)" : ""}">${cg?.n ? `<div class="mute cg-wh">🚢 কার্গো বিলে এই লটের <b>${cg.n}টা কার্টন</b>${cg.kg ? ` · <b>${fmt(cg.kg, 2)} কেজি</b>` : " · ওজন লেখা নেই"}${cg.amt ? ` · বিল <b>${tk(cg.amt)}</b>${cg.amt ? ` — <b>শিপিং খরচ হিসেবে পুরোটাই ধরা হচ্ছে</b>, ওজন অনুযায়ী প্রতি পিসে ভাগ` : ""}` : ""}${cg.kg ? `<br>এখানে কিছু না লিখলে এই ওজনই ধরা হবে — প্রতি পিসের ওজন নিজে থেকে ভাগ হয়ে যাবে।` : ""}</div>` : ""}</div>
+      <div><label><span class="lg">মোট ওজন (কেজি) — ঐচ্ছিক</span><span class="sh">মোট ওজন কেজি</span></label><input id="w" type="number" step="0.01" value="${num(lc?.total_weight_kg) || ""}" placeholder="${cg?.kg ? fmt(cg.kg, 2) + " (কার্গো বিল)" : ""}">${cg?.n ? `<div class="mute cg-wh">🚢 কার্গো বিলে এই লটের <b>${cg.n}টা কার্টন</b>${cg.kg ? ` · <b>${fmt(cg.kg, 2)} কেজি</b>` : " · ওজন লেখা নেই"}${cg.amt ? ` · বিল <b>${tk(cg.amt)}</b>${cg.amt && cg.kg ? ` — রেট <b>${tk(cg.amt / cg.kg)}/কেজি</b> দিয়ে প্রতি পিসের শিপিং হিসাব হচ্ছে` : cg.amt ? ` — ওজন নেই, তাই বিল সব পিসে সমান ভাগ` : ""}` : ""}${cg.kg ? `<br>এখানে কিছু না লিখলে এই ওজনই ধরা হবে — প্রতি পিসের ওজন নিজে থেকে ভাগ হয়ে যাবে।` : ""}</div>` : ""}</div>
     </div>
     <p class="mute" style="margin:8px 0 0">${P.received ? "📥 বাংলাদেশে পাওয়া পিস দিয়ে হিসাব হচ্ছে।" : "📦 মাল মেলানো হয়নি — অর্ডারের পিস দিয়ে হিসাব হচ্ছে।"}</p>
     <details class="phelp"><summary>ℹ️ হিসাব কীভাবে হয়?</summary><p class="mute">প্রতিটা পণ্যের ওজন (গ্রাম/পিস) দিলে সেই পণ্যের শিপিং খরচ আলাদা হিসাব হবে। মোট ওজন দিলে, যেসব পণ্যের ওজন দেননি তাদের মধ্যে বাকি ওজন সমান ভাগ হবে।</p>
@@ -1375,7 +1377,7 @@ function bindPricing(main, lot, items, costs, lc) {
   items.forEach(i => { const c = costs[i.id] || {}; C[i.id] = { unit_price_cny: num(c.unit_price_cny), weight_g: c.weight_g ?? null, margin_pct: c.margin_pct ?? null, sell_price_override: c.sell_price_override ?? null }; });
   const groupIds = (pg) => [...pg.querySelectorAll("tr[data-id]")].map(tr => tr.dataset.id);
   const live = () => {
-    const lc2 = { cny_rate: v("#r"), shipping_per_kg: v("#k"), margin_pct: v("#m"), extra_cost_bdt: v("#x") ?? 0, total_weight_kg: v("#w") || lot._cg?.kg || 0, cargo_ship_bdt: lot._cg?.amt || 0, china_express_cny: v("#ce") ?? 0, express_split: main.querySelector("#cs2").value };
+    const lc2 = { cny_rate: v("#r"), shipping_per_kg: v("#k"), margin_pct: v("#m"), extra_cost_bdt: v("#x") ?? 0, total_weight_kg: v("#w") || lot._cg?.kg || 0, cargo_ship_bdt: lot._cg?.amt || 0, cargo_kg: lot._cg?.kg || 0, china_express_cny: v("#ce") ?? 0, express_split: main.querySelector("#cs2").value };
     const P2 = pricing(items, C, lc2, S.settings, !!lot.received_at);
     const byId = Object.fromEntries(P2.rows.map(r => [r.item.id, r]));
     main.querySelectorAll(".pg").forEach(pg => {
@@ -1404,7 +1406,7 @@ function bindPricing(main, lot, items, costs, lc) {
     if (eh) eh.innerHTML = P2.expBdt ? `= <b>${tk(P2.expBdt)}</b> · ${P2.expMode === "weight" ? "ভারী পণ্যে বেশি, হালকায় কম" : P2.expMode === "value" ? "দামি পণ্যে বেশি, সস্তায় কম" : `প্রতি পিসে <b>${tk(P2.expBdt / (P2.totalQ || 1))}</b>`}${main.querySelector("#cs2").value === "auto" && P2.expMode === "pcs" ? " (ওজন দেওয়া নেই, তাই পিস অনুযায়ী)" : ""}` : "";
     set("#t-cgk", P2.perKg ? tk(P2.perKg) + "/কেজি" : "পিস অনুযায়ী");
     const cgk = lot._cg?.kg || 0;
-    set("#t-kgw", P2.cargoShip && cgk && Math.abs(P2.totalKg - cgk) > 0.05 ? `⚠️ লাইনের ওজন মিলে ${fmt(P2.totalKg, 2)} কেজি, কার্গো বিলে ${fmt(cgk, 2)} কেজি — শিপিং তবুও মোট ${tk(P2.cargoShip)}-ই থাকছে, ওজনের অনুপাতে ভাগ হচ্ছে` : "");
+    set("#t-kgw", P2.cargoShip && cgk && Math.abs(P2.totalKg - cgk) > 0.05 ? `⚠️ লাইনের ওজন মিলে ${fmt(P2.totalKg, 2)} কেজি, কার্গো বিলে ${fmt(cgk, 2)} কেজি — তাই শিপিং ${tk(P2.shipTotal)} ধরা হচ্ছে (কার্গো বিল ${tk(P2.cargoShip)})` : "");
     set("#t-goods", tk(P2.goodsBdt)); set("#t-ship", tk(P2.shipTotal)); set("#t-kg", fmt(P2.totalKg)); set("#t-extra", tk(P2.extra));
     set("#t-cost", tk(P2.totalCost)); set("#t-sell", tk(P2.totalSell)); set("#t-prof", tk(P2.totalSell - P2.totalCost));
     const pf = main.querySelector("#t-prof"); if (pf) pf.style.color = P2.totalSell - P2.totalCost >= 0 ? "var(--pri)" : "var(--bad)";
