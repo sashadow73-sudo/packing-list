@@ -438,6 +438,8 @@
   .exw{margin-top:4px;font-size:14px}
   .exg{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px} .exg>div{background:color-mix(in srgb,var(--pri) 5%,transparent);border-radius:10px;padding:8px 11px;display:flex;flex-direction:column;gap:2px} .exg span{font-size:12px;color:var(--mute)} .exg em{font-style:normal;font-size:13px} .exg .exmoney{background:color-mix(in srgb,#16a34a 9%,transparent)}
   .exchk{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px} .exchk label{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;cursor:pointer} .exchk input{width:18px;height:18px;margin:0} .exchk small{color:var(--mute)}
+  .exsum em{font-style:normal;font-size:12px;color:var(--mute)} .exsum .warn2{background:color-mix(in srgb,#f59e0b 12%,transparent);border-color:color-mix(in srgb,#f59e0b 35%,transparent)}
+  .exloc select{width:auto;padding:3px 8px;font-size:13px;margin-left:4px} .exchk label.dis{opacity:.5} .exok{display:inline-flex;align-items:center;gap:6px;color:#166534;font-weight:600;font-size:14px} .exok small{color:var(--mute);font-weight:400} .exwait{font-size:13px}
   .exn{margin-top:6px;font-size:13px} .exa{margin-top:10px;gap:6px;flex-wrap:wrap} .cg-chip.ok{background:#dcfce7;color:#166534}
   .exkind{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px} .exkind button{border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:center;font-weight:600} .exkind small{font-weight:400;font-size:12px;opacity:.85}
   .exsec{font-weight:700;margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
@@ -2339,6 +2341,8 @@ function supForm(m) {
 // ---------- এক্সচেঞ্জ / রিটার্ন খাতা ----------
 const EXK = { exchange: "🔄 এক্সচেঞ্জ", refund: "💸 টাকা ফেরত" };
 const EXM = ["বিকাশ", "নগদ", "রকেট", "ব্যাংক", "ক্যাশ"];
+const EXL = ["কুরিয়ারে আসছে", "অফিসে", "গোডাউনে", "দোকানে"];
+const exQ = (r) => Math.max(1, +r.return_qty || 1);
 function exCalc(r) {
   const rv = +r.return_value || 0, na = +r.new_order_amount || 0;
   if (r.kind === "refund") return { refund: r.refund_amount != null && r.refund_amount !== "" ? +r.refund_amount : rv, paidShow: 0, cod: 0 };
@@ -2348,7 +2352,8 @@ function exCalc(r) {
 function exTodo(r) {
   const c = exCalc(r), t = [];
   if (!r.return_received) t.push(["ret", "📦 পণ্য ফেরত আসেনি"]);
-  else if (!r.web_restocked) t.push(["web", "🌐 ওয়েবসাইটে এন্ট্রি বাকি"]);
+  else if (!r.web_restocked) t.push(["web", `🌐 ওয়েবসাইটে তোলা বাকি (${exQ(r)} পিস)`]);
+  else if (!r.web_approved) t.push(["appr", "✔️ অনুমোদন বাকি"]);
   if (c.refund > 0 && !r.refund_done) t.push(["ref", "💸 টাকা ফেরত বাকি"]);
   return t;
 }
@@ -2371,7 +2376,7 @@ async function viewExchange(main) {
       </div>
     </div>
     <div id="exlist"></div>`;
-  const F = { open: "চলমান", ret: "📦 পণ্য আসেনি", web: "🌐 এন্ট্রি বাকি", ref: "💸 টাকা ফেরত বাকি", done: "✅ সম্পন্ন", all: "সব" };
+  const F = { open: "চলমান", ret: "📦 পণ্য আসেনি", web: "🌐 ওয়েবসাইটে তোলা বাকি", appr: "✔️ অনুমোদন বাকি", ref: "💸 টাকা ফেরত বাকি", done: "✅ সম্পন্ন", all: "সব" };
   const match = (r) => {
     const s = S.ex.s.trim().toLowerCase();
     return (!S.ex.brand || r.brand === S.ex.brand) && (!s || [r.orig_order_no, r.new_order_no, r.phone, r.customer_name, r.return_items, r.new_items].some(x => String(x || "").toLowerCase().includes(s)));
@@ -2379,11 +2384,17 @@ async function viewExchange(main) {
   const draw = () => {
     const B = rows.filter(match);
     const td = (r) => exTodo(r).map(x => x[0]);
-    const cnt = { open: B.filter(r => td(r).length).length, ret: B.filter(r => td(r).includes("ret")).length, web: B.filter(r => td(r).includes("web")).length, ref: B.filter(r => td(r).includes("ref")).length, done: B.filter(r => !td(r).length).length, all: B.length };
+    const cnt = { open: B.filter(r => td(r).length).length, ret: B.filter(r => td(r).includes("ret")).length, web: B.filter(r => td(r).includes("web")).length, ref: B.filter(r => td(r).includes("ref")).length, appr: B.filter(r => td(r).includes("appr")).length, done: B.filter(r => !td(r).length).length, all: B.length };
     main.querySelector("#exf").innerHTML = Object.entries(F).map(([k, v]) => `<button data-f="${k}" class="${S.ex.f === k ? "on" : ""}">${v} <b>${cnt[k]}</b></button>`).join("");
     const M = B.filter(r => r.created_at.startsWith(month));
     const refundM = M.reduce((a, r) => a + (r.refund_done ? exCalc(r).refund : 0), 0);
+    const notWeb = B.filter(r => r.return_received && !r.web_restocked), coming = B.filter(r => !r.return_received);
+    const pcs = (A) => A.reduce((a, r) => a + exQ(r), 0);
+    const byLoc = {}; notWeb.forEach(r => { const l = r.return_location || "জায়গা লেখা নেই"; byLoc[l] = (byLoc[l] || 0) + exQ(r); });
     main.querySelector("#exsum").innerHTML = `
+      <div class="${notWeb.length ? "warn" : ""}"><span>🌐 ওয়েবসাইটে তোলা বাকি</span><b>${pcs(notWeb)} পিস</b><em>${Object.entries(byLoc).map(([l, n]) => `${esc(l)}: ${n}`).join(" · ") || "সব তোলা হয়েছে"}</em></div>
+      <div><span>📦 ফেরত আসা বাকি</span><b>${pcs(coming)} পিস</b><em>${coming.length}টা পার্সেল</em></div>
+      <div class="${cnt.appr ? "warn2" : ""}"><span>✔️ অনুমোদন বাকি</span><b>${cnt.appr}টা</b></div>
       <div><span>এই মাসে এক্সচেঞ্জ</span><b>${M.filter(r => r.kind === "exchange").length}টা</b></div>
       <div><span>এই মাসে রিটার্ন</span><b>${M.filter(r => r.kind === "refund").length}টা</b></div>
       <div><span>এই মাসে টাকা ফেরত দেওয়া</span><b>${tk(refundM)}</b></div>
@@ -2397,14 +2408,18 @@ async function viewExchange(main) {
           <span class="sp"></span><span class="mute">${ftime(r.created_at)}${r.created_by_name ? " · " + esc(r.created_by_name) : ""}</span></div>
         ${r.customer_name || r.phone ? `<div class="exw">${esc(r.customer_name || "")}${r.phone ? ` · <a href="tel:${esc(r.phone)}">📞 ${esc(r.phone)}</a>` : ""}</div>` : ""}
         <div class="exg">
-          <div><span>ফেরত আসছে</span><b>${esc(r.return_items || "—")}</b><em>${tk(+r.return_value || 0)}${r.reason ? " · " + esc(r.reason) : ""}</em></div>
+          <div><span>ফেরত আসছে · ${exQ(r)} পিস</span><b>${esc(r.return_items || "—")}</b><em>${tk(+r.return_value || 0)}${r.reason ? " · " + esc(r.reason) : ""}</em></div>
           ${r.kind === "exchange" ? `<div><span>নতুন পাঠানো হচ্ছে</span><b>${esc(r.new_items || "—")}</b><em>${r.new_order_amount != null ? tk(r.new_order_amount) : "দাম লেখা নেই"}</em></div>
           <div class="exmoney"><span>নতুন ইনভয়েসে</span><b>Paid ${tk(c.paidShow)}</b><em>${c.cod ? `COD-তে নেবেন <b>${tk(c.cod)}</b>` : "COD ৳0"}${c.refund ? ` · ফেরত দিতে হবে <b>${tk(c.refund)}</b>` : ""}</em></div>`
           : `<div class="exmoney"><span>টাকা ফেরত</span><b>${tk(c.refund)}</b><em>${esc([r.refund_method, r.refund_to].filter(Boolean).join(" · ") || "কোথায় দেবেন লেখা নেই")}</em></div>`}
         </div>
         <div class="exchk">
           <label><input type="checkbox" data-k="return_received" ${r.return_received ? "checked" : ""}> 📦 পণ্য ফেরত এসেছে${r.received_at ? ` <small>${ftime(r.received_at)}</small>` : ""}</label>
-          <label><input type="checkbox" data-k="web_restocked" ${r.web_restocked ? "checked" : ""}> 🌐 ওয়েবসাইটে সেল প্রাইসে এন্ট্রি দেওয়া হয়েছে</label>
+          <label class="exloc">📍 এখন কোথায়: <select data-loc><option value="">—</option>${[...new Set([...EXL, r.return_location].filter(Boolean))].map(l => `<option ${r.return_location === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+          <label ${!r.return_received ? `class="dis" title="আগে পণ্য ফেরত আসতে হবে"` : ""}><input type="checkbox" data-k="web_restocked" ${r.web_restocked ? "checked" : ""} ${!r.return_received || r.web_approved ? "disabled" : ""}> 🌐 ওয়েবসাইটে সেল প্রাইসে তুলেছি${r.restocked_at ? ` <small>${esc(r.restocked_by_name || "")} · ${ftime(r.restocked_at)}</small>` : ""}</label>
+          ${r.web_restocked ? (r.web_approved ? `<span class="exok">✔️ অনুমোদিত <small>${esc(r.approved_by_name || "")} · ${ftime(r.approved_at)}</small>${isAdmin() ? ` <button class="btn ghost sm" data-a="unappr" title="অনুমোদন তুলে নিন">↩</button>` : ""}</span>`
+            : r.restocked_by && r.restocked_by === S.me.id ? `<span class="mute exwait">⏳ অন্য কেউ ওয়েবসাইটে মিলিয়ে অনুমোদন দেবে</span>`
+            : `<button class="btn sm" data-a="appr">✔️ ওয়েবসাইটে দেখেছি — অনুমোদন দিন</button>`) : ""}
           ${c.refund ? `<label><input type="checkbox" data-k="refund_done" ${r.refund_done ? "checked" : ""}> 💸 ${tk(c.refund)} ফেরত দেওয়া হয়েছে${r.refund_at ? ` <small>${ftime(r.refund_at)}</small>` : ""}</label>` : ""}
         </div>
         ${r.note ? `<div class="mute exn">📝 ${esc(r.note)}</div>` : ""}
@@ -2418,11 +2433,16 @@ async function viewExchange(main) {
   main.querySelector("#exs").oninput = (e) => { S.ex.s = e.target.value; draw(); };
   main.querySelector("#exnew").onclick = () => exForm({});
   main.querySelector("#exlist").onchange = async (e) => {
+    const ls = e.target.closest("select[data-loc]");
+    if (ls) { const r = rows.find(x => x.id === ls.closest(".exc").dataset.id); try { await q(sb.from("pl_exchanges").update({ return_location: ls.value, updated_at: new Date().toISOString() }).eq("id", r.id)); r.return_location = ls.value; draw(); } catch (ex) { notify(ex.message); } return; }
     const cb = e.target.closest("input[type=checkbox][data-k]"); if (!cb) return;
     const id = cb.closest(".exc").dataset.id, r = rows.find(x => x.id === id), k = cb.dataset.k, on = cb.checked;
     const upd = { [k]: on, updated_at: new Date().toISOString() };
     if (k === "return_received") upd.received_at = on ? new Date().toISOString() : null;
+    if (k === "return_received" && on && (!r.return_location || r.return_location === "কুরিয়ারে আসছে")) upd.return_location = "অফিসে";
     if (k === "refund_done") upd.refund_at = on ? new Date().toISOString() : null;
+    if (k === "web_restocked") Object.assign(upd, on ? { restocked_by: S.me.id, restocked_by_name: S.me.full_name || "", restocked_at: new Date().toISOString() } : { restocked_by: null, restocked_by_name: "", restocked_at: null, web_approved: false, approved_by: null, approved_by_name: "", approved_at: null });
+    if (k === "return_received" && !on && r.web_restocked) { cb.checked = true; return notify("ওয়েবসাইটে তোলা হয়ে গেছে — আগে সেই টিকটা তুলুন"); }
     try { await q(sb.from("pl_exchanges").update(upd).eq("id", id)); Object.assign(r, upd); draw(); }
     catch (ex) { cb.checked = !on; notify(ex.message); }
   };
@@ -2430,6 +2450,13 @@ async function viewExchange(main) {
     const b = e.target.closest("[data-a]"); if (!b) return;
     const r = rows.find(x => x.id === b.closest(".exc").dataset.id);
     if (b.dataset.a === "edit") exForm(r);
+    if (b.dataset.a === "appr" || b.dataset.a === "unappr") {
+      const on = b.dataset.a === "appr";
+      if (on && r.restocked_by === S.me.id) return notify("যিনি ওয়েবসাইটে তুলেছেন, তিনি নিজে অনুমোদন দিতে পারবেন না");
+      if (on && !await ask(`অর্ডার #${r.orig_order_no}-এর ${exQ(r)} পিস "${r.return_items}" ওয়েবসাইটে ঠিকমতো উঠেছে — দেখে নিশ্চিত হয়েছেন?`, { ok: "✔️ হ্যাঁ, অনুমোদন দিন" })) return;
+      const upd = on ? { web_approved: true, approved_by: S.me.id, approved_by_name: S.me.full_name || "", approved_at: new Date().toISOString() } : { web_approved: false, approved_by: null, approved_by_name: "", approved_at: null };
+      try { await q(sb.from("pl_exchanges").update(upd).eq("id", r.id)); Object.assign(r, upd); draw(); } catch (ex) { notify(ex.message); }
+    }
     if (b.dataset.a === "del") {
       if (!await ask(`অর্ডার #${r.orig_order_no}-এর এই লেখাটা মুছে ফেলবেন?`)) return;
       try { await q(sb.from("pl_exchanges").delete().eq("id", r.id)); rows.splice(rows.indexOf(r), 1); draw(); } catch (ex) { notify(ex.message); }
@@ -2454,7 +2481,8 @@ function exForm(m) {
       <div><label>ফোন</label><input id="x-phone" type="tel" value="${f("phone")}"></div>
       <div class="full"><label>কোন পণ্য ফেরত আসছে *</label><input id="x-return_items" value="${f("return_items")}" placeholder="যেমন: Baby frock pink 90cm ×1"></div>
       <div><label>ফেরত পণ্যের দাম (সেল প্রাইস) *</label><input id="x-return_value" type="number" value="${f("return_value")}" placeholder="যেমন: 500"></div>
-      <div class="ex-only"></div>
+      <div><label>কয় পিস ফেরত আসছে</label><input id="x-return_qty" type="number" min="1" value="${m.return_qty || 1}"></div>
+      <div class="full"><label>📍 পার্সেলটা এখন কোথায়</label><input id="x-return_location" list="x-locs" value="${f("return_location") || "কুরিয়ারে আসছে"}"><datalist id="x-locs">${EXL.map(l => `<option>${l}</option>`).join("")}</datalist></div>
       <div class="full exsec ex-only">➡️ নতুন অর্ডার (যেটা পাঠানো হবে)</div>
       <div class="ex-only"><label>নতুন অর্ডার নম্বর</label><input id="x-new_order_no" value="${f("new_order_no")}" placeholder="যেমন: 10391"></div>
       <div class="ex-only"><label>নতুন অর্ডারের দাম</label><input id="x-new_order_amount" type="number" value="${f("new_order_amount")}" placeholder="যেমন: 1100"></div>
@@ -2493,7 +2521,7 @@ function exForm(m) {
     if (!val("orig_order_no")) return $("err").textContent = "আগের অর্ডার নম্বর লিখুন";
     if (!val("return_items") || numv("return_value") == null) return $("err").textContent = "কোন পণ্য ফেরত আসছে আর তার দাম লিখুন";
     const rec = { brand: val("brand"), kind, reason: val("reason"), orig_order_no: val("orig_order_no").replace(/^#/, ""), orig_order_amount: numv("orig_order_amount"), customer_name: val("customer_name"), phone: val("phone"),
-      return_items: val("return_items"), return_value: numv("return_value") || 0,
+      return_items: val("return_items"), return_value: numv("return_value") || 0, return_qty: Math.max(1, numv("return_qty") || 1), return_location: val("return_location"),
       new_order_no: kind === "exchange" ? val("new_order_no").replace(/^#/, "") : "", new_items: kind === "exchange" ? val("new_items") : "", new_order_amount: kind === "exchange" ? numv("new_order_amount") : null,
       refund_amount: kind === "refund" ? numv("refund_amount") : null, refund_method: val("refund_method"), refund_to: val("refund_to"), note: val("note"), updated_at: new Date().toISOString() };
     if (!m.id) rec.created_by_name = S.me.full_name || "";
