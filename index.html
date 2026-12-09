@@ -987,10 +987,11 @@ function bindLock(main, lot) {
 const lotEditable = (l) => isAdmin() && (!S.me.brand || l.brand === S.me.brand);
 // Zapai-র অ্যাডমিন Kido-র লট দেখতে আর লক করতে পারবেন
 const kidoReviewer = (l) => l.brand === "Kido" && isAdmin() && S.me.brand === "Zapai";
-function lotTabs(active, adm = isAdmin()) {
+function lotTabs(active, adm = isAdmin(), seeP = adm) {
   const t = [["pl", "📋", "প্যাকিং লিস্ট"]];
   if (adm || !isAdmin()) t.push(["rcv", "📥", "মাল মেলান"]);
-  if (adm) t.push(["price", "💰", "প্রাইসিং"], ["pay", "💳", "পেমেন্ট"]);
+  if (seeP) t.push(["price", "💰", "প্রাইসিং"]);
+  if (adm) t.push(["pay", "💳", "পেমেন্ট"]);
   return `<div class="ltabs no-print">${t.map(([k, ic, n]) => `<button data-lt="${k}" class="${active === k ? "on" : ""}">${ic} ${n}</button>`).join("")}</div>`;
 }
 function bindLotTabs(main) {
@@ -1222,11 +1223,12 @@ function pricing(items, costs, lotCost, settings, received) {
 async function viewLot(main) {
   const lot = await q(sb.from("pl_lots").select("*").eq("id", S.lotId).single());
   const adm = lotEditable(lot); // অন্য ব্র্যান্ডের লট (যেমন Arman-এর কাছে Kido) শুধু দেখা যাবে
+  const seeP = adm || (kidoReviewer(lot) && lot.locked); // লক হওয়ার পর Zapai-র অ্যাডমিন Kido-র দাম দেখতে পারবেন
   const items = await q(sb.from("pl_lot_items").select("*").eq("lot_id", lot.id).order("position"));
   const totalQty = items.reduce((a, i) => a + i.qty, 0);
   const R = rcvStats(lot, items);
   let P = null, lotCost = null, costs = {}, pays = [];
-  if (adm) {
+  if (seeP) {
     lotCost = (await sb.from("pl_lot_costs").select("*").eq("lot_id", lot.id).maybeSingle()).data;
     const ic = items.length ? await q(sb.from("pl_item_costs").select("*").in("item_id", items.map(i => i.id))) : [];
     ic.forEach(c => costs[c.item_id] = c);
@@ -1234,9 +1236,9 @@ async function viewLot(main) {
     lot._cg = { kg: 0, n: 0, amt: 0 };
     try { (await q(sb.from("pl_cargo_lines").select("weight_kg,amount").eq("lot_id", lot.id))).forEach(l => { lot._cg.n++; lot._cg.kg += num(l.weight_kg); lot._cg.amt += num(l.amount); }); } catch (e) { console.warn(e); }
     P = pricing(items, costs, lcEff(lotCost, lot), S.settings, !!lot.received_at);
-    try { pays = await q(sb.from("pl_payments").select("*").eq("lot_id", lot.id).order("paid_on", { ascending: false })); } catch (e) { console.warn(e); }
+    if (adm) try { pays = await q(sb.from("pl_payments").select("*").eq("lot_id", lot.id).order("paid_on", { ascending: false })); } catch (e) { console.warn(e); }
   }
-  const LT = adm && ["price", "pay"].includes(S.lotTab) ? S.lotTab : "pl";
+  const LT = (adm && ["price", "pay"].includes(S.lotTab)) || (seeP && S.lotTab === "price") ? S.lotTab : "pl";
   // summary by product
   const byProd = {};
   const prodImg = {};
@@ -1256,7 +1258,7 @@ async function viewLot(main) {
     ${!adm && kidoReviewer(lot) ? `<span class="ro-chip">👁️ শুধু দেখা ও লক করা</span>` : ""}
   </div>
   ${lockBanner(lot)}
-  ${lotTabs(LT, adm)}
+  ${lotTabs(LT, adm, seeP)}
   <div class="card" id="pl" style="${LT !== "pl" ? "display:none" : ""}">
     <div class="row">
       <h2 style="margin:0" class="pl-title">${(lot.title || "").trim() ? `<span class="pl-nm">${esc(lot.title)}</span> ` : "প্যাকিং লিস্ট — "}<span class="pl-tr">${lot.lot_no ? "ট্র্যাকিং " + esc(lot.lot_no) : esc(lotLabel(lot))}</span> ${shipChip(lot.ship_mode)}</h2><span class="sp"></span>
@@ -1289,12 +1291,12 @@ async function viewLot(main) {
     ${adm ? `<details class="no-print lothist-d lotcargo-d"><summary>🚢 কার্গো বিল — কোন কার্টন কত</summary><div id="lotcargo"><p class="mute">লোড হচ্ছে…</p></div></details>` : ""}
     ${adm ? `<details class="no-print lothist-d"><summary>🕘 এই লটের ইতিহাস — কে কী করেছে</summary><div id="lothist"><p class="mute">লোড হচ্ছে…</p></div></details>` : ""}
   </div>
-  ${adm ? pricingHtml(P, lotCost, LT !== "price", lot._cg) + payHtml(P, pays, LT !== "pay") : ""}`;
+  ${seeP ? pricingHtml(P, lotCost, LT !== "price", lot._cg) : ""}${adm ? payHtml(P, pays, LT !== "pay") : ""}`;
 
   main.querySelector("#back").onclick = () => go("lots");
   bindLotTabs(main);
   bindLock(main, lot);
-  if (lot.locked) { main.querySelectorAll("#pricing input, #pricing button, #status").forEach(e => e.disabled = true); }
+  if (lot.locked || !adm) { main.querySelectorAll("#pricing input, #pricing select, #pricing button, #status").forEach(e => e.disabled = true); }
   if (LT !== "pl") main.querySelectorAll(".pl-only").forEach(e => e.style.display = "none");
   main.querySelector("#lbl").onclick = () => labelDialog(lot, items, P);
   main.querySelector("#printC").onclick = () => {
