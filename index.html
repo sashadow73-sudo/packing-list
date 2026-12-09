@@ -1304,6 +1304,7 @@ async function viewLot(main) {
     document.body.classList.add("chkprint"); window.print(); setTimeout(() => document.body.classList.remove("chkprint"), 500);
   };
   main.querySelector("#print").onclick = () => { main.querySelectorAll(".price-col").forEach(e => e.style.display = "none"); main.querySelector("#pl").style.display = ""; document.getElementById("pricing")?.classList.add("hide-print"); window.print(); };
+  if (seeP) bindPricing(main, lot, items, costs, lotCost); // দেখার জন্যও প্রতি লাইনের খরচ/বিক্রয়মূল্য হিসাব হবে
   if (!adm) return;
   main.querySelector("#printP").onclick = () => { main.querySelectorAll(".price-col").forEach(e => e.style.display = ""); main.querySelector("#pl").style.display = ""; document.getElementById("pricing")?.classList.add("hide-print"); window.print(); setTimeout(() => main.querySelectorAll(".price-col").forEach(e => e.style.display = "none"), 500); };
   const eb = main.querySelector("#edit"); if (eb) eb.onclick = () => go("edit", lot.id);
@@ -1323,7 +1324,6 @@ async function viewLot(main) {
   bindClaim(main, lot);
   bindPay(main, lot);
   main.querySelector("#pexp").onclick = () => exportPrices(lot, pricing(items, costs, lcEff(lotCost, lot), S.settings, !!lot.received_at));
-  bindPricing(main, lot, items, costs, lotCost);
 }
 
 function groupRows(rows) { const out = [], m = {}; rows.forEach(r => { const k = gkey(r.item) || r.item.id; if (!m[k]) { m[k] = { key: k, rows: [] }; out.push(m[k]); } m[k].rows.push(r); }); return out; }
