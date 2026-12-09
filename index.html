@@ -446,6 +446,7 @@
   .exsec{font-weight:700;margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
   .excalc{background:color-mix(in srgb,#16a34a 10%,transparent);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.7}
   @media (max-width:640px){.exkind small{display:none}}
+  .bcard[data-br]{cursor:pointer;transition:transform .15s,opacity .15s,box-shadow .15s} .bcard[data-br]:hover{transform:translateY(-2px)} .bcard.sel{box-shadow:0 0 0 3px #fff,0 0 0 6px currentColor;outline:3px solid rgba(255,255,255,.9);outline-offset:-6px} .bcard.dim{opacity:.45}
   .ro-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,var(--pri) 12%,transparent);color:var(--pri);margin-right:8px}
   .cg-ro input:disabled,.cg-ro select:disabled{opacity:1;color:inherit;background:transparent;border-color:transparent;-webkit-text-fill-color:currentColor;appearance:none;-webkit-appearance:none}
   .modal{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:80;display:grid;place-items:center;padding:16px}
@@ -1127,13 +1128,13 @@ async function viewLots(main) {
     <div class="stat"><span class="si t4">🚚</span><div><div class="sv">${by("shipped")}</div><div class="sl">পথে আছে</div></div></div>
     <div class="stat"><span class="si t5">✅</span><div><div class="sv">${by("arrived")}</div><div class="sl">পৌঁছেছে</div></div></div>
   </div>
-  ${brands.length ? `<div class="brandbar">${brands.map(b => { const L = lots.filter(l => l.brand === b); return `<div class="bcard ${b.toLowerCase()}"><div class="bn">${b}</div><div class="bx">${L.length} টি লট · ${sum(L).toLocaleString("en-IN")} পিস</div></div>`; }).join("")}</div>` : ""}
+  ${brands.length ? `<div class="brandbar">${brands.map(b => { const L = lots.filter(l => l.brand === b); return `<div class="bcard ${b.toLowerCase()} ${S.lbrand === b ? "sel" : S.lbrand ? "dim" : ""}" data-br="${b}" role="button" title="শুধু ${b}-এর লট দেখুন (আবার চাপলে সব)"><div class="bn">${b}</div><div class="bx">${L.length} টি লট · ${sum(L).toLocaleString("en-IN")} পিস</div></div>`; }).join("")}</div>` : ""}
   <div class="stabs no-print">${[["active", "📋 চলমান সব"], ["coming", "🚚 আসছে"], ["work", "📥 মাল এসেছে, কাজ চলছে"], ["done", "✅ সম্পন্ন (লক)"]].map(([k, n]) =>
-    `<button data-st="${k}" class="${(S.stage || "active") === k ? "on" : ""}">${n} <span class="cnt">${k === "active" ? lots.filter(l => !l.locked).length : lots.filter(l => stage(l) === k).length}</span></button>`).join("")}</div>
+    `<button data-st="${k}" class="${(S.stage || "active") === k ? "on" : ""}">${n} <span class="cnt" data-cnt="${k}"></span></button>`).join("")}</div>
   <div class="toolbar no-print">
     <input id="search" placeholder="🔍 নাম / ট্র্যাকিং / পণ্য / সাপ্লায়ার / অর্ডার নং খুঁজুন">
     <select id="fsh"><option value="">✈️🚢 এয়ার + সী</option><option value="air">✈️ শুধু এয়ার</option><option value="sea">🚢 শুধু সী</option></select>
-    <select id="fb" style="${isSuper() ? "" : "display:none"}"><option value="">সব ব্র্যান্ড</option><option>Zapai</option><option>Kido</option></select>
+    <select id="fb" style="${brands.length ? "" : "display:none"}"><option value="">সব ব্র্যান্ড</option><option>Zapai</option><option>Kido</option></select>
     <select id="fs"><option value="">সব স্ট্যাটাস</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
     ${isAdmin() ? `<button class="btn" id="newlot">➕ প্যাকিং লিস্ট যোগ করুন</button>` : ""}
   </div>
@@ -1144,6 +1145,10 @@ async function viewLots(main) {
   const draw = () => {
     const s = main.querySelector("#search").value.toLowerCase().trim(), b = main.querySelector("#fb").value, st = main.querySelector("#fs").value, sh = main.querySelector("#fsh").value;
     const sg = S.stage || "active";
+    S.lbrand = b;
+    main.querySelectorAll("[data-br]").forEach(c => { c.classList.toggle("sel", b === c.dataset.br); c.classList.toggle("dim", !!b && b !== c.dataset.br); });
+    const BL = lots.filter(l => !b || l.brand === b);
+    main.querySelectorAll("[data-cnt]").forEach(c => { const k = c.dataset.cnt; c.textContent = k === "active" ? BL.filter(l => !l.locked).length : BL.filter(l => stage(l) === k).length; });
     const rows = lots.filter(l => (sg === "active" ? !l.locked : stage(l) === sg) && (!b || l.brand === b) && (!st || l.status === st) && (!sh || l.ship_mode === sh) && (!s || [l.title, l.lot_no, l.supplier, l.order_no, l.notes, ...l.pl_lot_items.map(i => i.product_name + " " + (i.color || ""))].join(" ").toLowerCase().includes(s)));
     const box = main.querySelector("#list");
     box.style.display = rows.length ? "" : "block";
@@ -1157,6 +1162,9 @@ async function viewLots(main) {
     main.querySelectorAll(".lot").forEach(c => c.onclick = () => go("lot", c.dataset.id));
   };
   ["#search", "#fb", "#fs", "#fsh"].forEach(id => main.querySelector(id).oninput = draw);
+  const fbs = main.querySelector("#fb"); fbs.value = brands.includes(S.lbrand) ? S.lbrand : "";
+  // ব্র্যান্ড কার্ডে চাপলে শুধু সেই ব্র্যান্ডের (চলমান) লট; আবার চাপলে সব
+  main.querySelectorAll("[data-br]").forEach(c => c.onclick = () => { fbs.value = fbs.value === c.dataset.br ? "" : c.dataset.br; S.stage = "active"; main.querySelectorAll("[data-st]").forEach(x => x.classList.toggle("on", x.dataset.st === "active")); draw(); });
   main.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { S.stage = b.dataset.st; main.querySelectorAll("[data-st]").forEach(x => x.classList.toggle("on", x === b)); draw(); });
   draw();
 }
