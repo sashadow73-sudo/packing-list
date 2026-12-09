@@ -431,6 +431,18 @@
   .kgw{color:var(--warn,#b45309);font-size:13px} .kgw:empty{display:none}
   .cg-aimsg{font-size:13px;margin:0 0 8px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--pri) 7%,transparent);line-height:1.6} .cg-aimsg.ok{background:color-mix(in srgb,#16a34a 12%,transparent)} .cg-aimsg.warn{background:color-mix(in srgb,#f59e0b 16%,transparent)} .cg-aimsg.busy{animation:pulse 1.2s ease-in-out infinite} @keyframes pulse{50%{opacity:.6}}
   .noai .ai-only{display:none!important}
+  .exsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+  .exsum>div{border:1px solid var(--line);border-radius:12px;padding:9px 12px;display:flex;flex-direction:column;gap:2px} .exsum span{font-size:12.5px;color:var(--mute)} .exsum b{font-size:18px} .exsum .warn{background:color-mix(in srgb,#ef4444 8%,transparent);border-color:color-mix(in srgb,#ef4444 30%,transparent)}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:4px} .seg button{border:1px solid var(--line);background:transparent;border-radius:99px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer;color:inherit} .seg button.on{background:var(--pri);border-color:var(--pri);color:#fff} .seg button b{font-weight:700;opacity:.8}
+  .exc{padding:14px 16px} .exc.done{opacity:.75} .exh{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .exk{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:#ede9fe;color:#5b21b6} .exk.refund{background:#fee2e2;color:#991b1b}
+  .exw{margin-top:4px;font-size:14px}
+  .exg{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px} .exg>div{background:color-mix(in srgb,var(--pri) 5%,transparent);border-radius:10px;padding:8px 11px;display:flex;flex-direction:column;gap:2px} .exg span{font-size:12px;color:var(--mute)} .exg em{font-style:normal;font-size:13px} .exg .exmoney{background:color-mix(in srgb,#16a34a 9%,transparent)}
+  .exchk{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px} .exchk label{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;cursor:pointer} .exchk input{width:18px;height:18px;margin:0} .exchk small{color:var(--mute)}
+  .exn{margin-top:6px;font-size:13px} .exa{margin-top:10px;gap:6px;flex-wrap:wrap} .cg-chip.ok{background:#dcfce7;color:#166534}
+  .exkind{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px} .exkind button{border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:center;font-weight:600} .exkind small{font-weight:400;font-size:12px;opacity:.85}
+  .exsec{font-weight:700;margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
+  .excalc{background:color-mix(in srgb,#16a34a 10%,transparent);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.7}
+  @media (max-width:640px){.exkind small{display:none}}
   .ro-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,var(--pri) 12%,transparent);color:var(--pri);margin-right:8px}
   .cg-ro input:disabled,.cg-ro select:disabled{opacity:1;color:inherit;background:transparent;border-color:transparent;-webkit-text-fill-color:currentColor;appearance:none;-webkit-appearance:none}
   .modal{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:80;display:grid;place-items:center;padding:16px}
@@ -887,7 +899,7 @@ function showSetup() {
 // ---------- shell ----------
 const TITLES = { lots: "ড্যাশবোর্ড", lot: "লট বিস্তারিত", new: "প্যাকিং লিস্ট যোগ করুন", edit: "লট এডিট", receive: "মাল মেলান", staff: "এমপ্লয়ি", settings: "সেটিংস", report: "রিপোর্ট", suppliers: "সাপ্লায়ার", activity: "অ্যাক্টিভিটি", stickers: "স্টিকার প্রিন্ট", feedback: "ক্রেতার মতামত", cargo: "কার্গো বিলের খাতা", cargobill: "কার্গো বিল" };
 function render() {
-  const tabs = [["lots", "📊", "ড্যাশবোর্ড"], ["stickers", "🏷️", "স্টিকার প্রিন্ট"]];
+  const tabs = [["lots", "📊", "ড্যাশবোর্ড"], ["exchange", "🔄", "এক্সচেঞ্জ / রিটার্ন"], ["stickers", "🏷️", "স্টিকার প্রিন্ট"]];
   if (isAdmin()) tabs.push(["new", "➕", "প্যাকিং লিস্ট যোগ করুন"], ["feedback", "💬", "ক্রেতার মতামত"], ["cargo", "🚢", "কার্গো বিল"], ["report", "📈", "রিপোর্ট"], ["suppliers", "🏭", "সাপ্লায়ার"], ["activity", "🕘", "অ্যাক্টিভিটি"]);
   if (cargoRO()) tabs.push(["cargo", "🚢", "কার্গো বিল"]);
   if (isSuper()) tabs.push(["staff", "👥", "এমপ্লয়ি"], ["settings", "⚙️", "সেটিংস"]);
@@ -921,7 +933,7 @@ function render() {
   document.getElementById("scrim").onclick = () => shell.classList.remove("open");
   $app.querySelectorAll(".side .nav button").forEach(b => b.onclick = () => go(b.dataset.t));
   const main = document.getElementById("main");
-  const views = { lots: viewLots, stickers: viewStickers, lot: viewLot, receive: viewReceive, new: viewEditor, edit: viewEditor, ...(canCargo() ? { cargo: viewCargo, cargobill: viewCargoBill } : {}), ...(isAdmin() ? { feedback: viewFeedback, report: viewReport, suppliers: viewSuppliers, activity: viewActivity } : {}), ...(isSuper() ? { staff: viewStaff, settings: viewSettings } : {}) };
+  const views = { lots: viewLots, exchange: viewExchange, stickers: viewStickers, lot: viewLot, receive: viewReceive, new: viewEditor, edit: viewEditor, ...(canCargo() ? { cargo: viewCargo, cargobill: viewCargoBill } : {}), ...(isAdmin() ? { feedback: viewFeedback, report: viewReport, suppliers: viewSuppliers, activity: viewActivity } : {}), ...(isSuper() ? { staff: viewStaff, settings: viewSettings } : {}) };
   (views[S.tab] || viewLots)(main).then(() => { if (cargoRO() && (S.tab === "cargo" || S.tab === "cargobill")) cargoLockRO(main); }).catch(e => main.innerHTML = `<div class="err">${esc(e.message)}</div>`);
   $app.querySelectorAll('.side .nav button[data-t="feedback"]').forEach(b => b.dataset.tab = "feedback");
   fbBadge();
@@ -2320,6 +2332,176 @@ function supForm(m) {
       if (m.id) await q(sb.from("pl_suppliers").update(rec).eq("id", m.id)); else await q(sb.from("pl_suppliers").insert(rec));
       ov.remove(); render();
     } catch (ex) { ov.querySelector("#f-err").textContent = ex.message; e.target.disabled = false; }
+  };
+}
+
+
+// ---------- এক্সচেঞ্জ / রিটার্ন খাতা ----------
+const EXK = { exchange: "🔄 এক্সচেঞ্জ", refund: "💸 টাকা ফেরত" };
+const EXM = ["বিকাশ", "নগদ", "রকেট", "ব্যাংক", "ক্যাশ"];
+function exCalc(r) {
+  const rv = +r.return_value || 0, na = +r.new_order_amount || 0;
+  if (r.kind === "refund") return { refund: r.refund_amount != null && r.refund_amount !== "" ? +r.refund_amount : rv, paidShow: 0, cod: 0 };
+  const diff = na - rv;
+  return { paidShow: Math.min(rv, na), cod: Math.max(diff, 0), refund: diff < 0 ? -diff : 0 };
+}
+function exTodo(r) {
+  const c = exCalc(r), t = [];
+  if (!r.return_received) t.push(["ret", "📦 পণ্য ফেরত আসেনি"]);
+  else if (!r.web_restocked) t.push(["web", "🌐 ওয়েবসাইটে এন্ট্রি বাকি"]);
+  if (c.refund > 0 && !r.refund_done) t.push(["ref", "💸 টাকা ফেরত বাকি"]);
+  return t;
+}
+async function viewExchange(main) {
+  const rows = await q(sb.from("pl_exchanges").select("*").order("created_at", { ascending: false }).limit(1000));
+  S.ex = S.ex || { f: "open", brand: "", s: "" };
+  const month = new Date().toISOString().slice(0, 7);
+  main.innerHTML = `
+    <div class="card">
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <h2 style="margin:0">🔄 এক্সচেঞ্জ / রিটার্ন</h2><span class="sp"></span>
+        <button class="btn" id="exnew">➕ নতুন এক্সচেঞ্জ / রিটার্ন</button>
+      </div>
+      <p class="mute" style="margin:6px 0 0">পেইড ইনভয়েস এডিট করা যায় না — তাই কোন অর্ডারের কোন পণ্য বদলাচ্ছে, নতুন অর্ডার কত, COD-তে কত নেবেন আর টাকা ফেরত দিতে হবে কিনা, সব এখানে লিখে রাখুন।</p>
+      <div class="exsum" id="exsum"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+        <div class="seg" id="exf"></div>
+        ${isSuper() ? `<select id="exb" style="width:auto"><option value="">সব ব্র্যান্ড</option><option>Zapai</option><option>Kido</option></select>` : ""}
+        <input id="exs" placeholder="🔍 অর্ডার নম্বর, ফোন, নাম, পণ্য…" style="flex:1;min-width:180px" value="${esc(S.ex.s)}">
+      </div>
+    </div>
+    <div id="exlist"></div>`;
+  const F = { open: "চলমান", ret: "📦 পণ্য আসেনি", web: "🌐 এন্ট্রি বাকি", ref: "💸 টাকা ফেরত বাকি", done: "✅ সম্পন্ন", all: "সব" };
+  const match = (r) => {
+    const s = S.ex.s.trim().toLowerCase();
+    return (!S.ex.brand || r.brand === S.ex.brand) && (!s || [r.orig_order_no, r.new_order_no, r.phone, r.customer_name, r.return_items, r.new_items].some(x => String(x || "").toLowerCase().includes(s)));
+  };
+  const draw = () => {
+    const B = rows.filter(match);
+    const td = (r) => exTodo(r).map(x => x[0]);
+    const cnt = { open: B.filter(r => td(r).length).length, ret: B.filter(r => td(r).includes("ret")).length, web: B.filter(r => td(r).includes("web")).length, ref: B.filter(r => td(r).includes("ref")).length, done: B.filter(r => !td(r).length).length, all: B.length };
+    main.querySelector("#exf").innerHTML = Object.entries(F).map(([k, v]) => `<button data-f="${k}" class="${S.ex.f === k ? "on" : ""}">${v} <b>${cnt[k]}</b></button>`).join("");
+    const M = B.filter(r => r.created_at.startsWith(month));
+    const refundM = M.reduce((a, r) => a + (r.refund_done ? exCalc(r).refund : 0), 0);
+    main.querySelector("#exsum").innerHTML = `
+      <div><span>এই মাসে এক্সচেঞ্জ</span><b>${M.filter(r => r.kind === "exchange").length}টা</b></div>
+      <div><span>এই মাসে রিটার্ন</span><b>${M.filter(r => r.kind === "refund").length}টা</b></div>
+      <div><span>এই মাসে টাকা ফেরত দেওয়া</span><b>${tk(refundM)}</b></div>
+      <div class="${cnt.ref ? "warn" : ""}"><span>টাকা ফেরত বাকি</span><b>${tk(B.filter(r => td(r).includes("ref")).reduce((a, r) => a + exCalc(r).refund, 0))}</b></div>`;
+    const L = B.filter(r => S.ex.f === "all" ? true : S.ex.f === "done" ? !td(r).length : S.ex.f === "open" ? td(r).length : td(r).includes(S.ex.f));
+    main.querySelector("#exlist").innerHTML = L.length ? L.map(r => {
+      const c = exCalc(r), t = exTodo(r);
+      return `<div class="card exc ${t.length ? "" : "done"}" data-id="${r.id}">
+        <div class="exh"><span class="bchip ${r.brand.toLowerCase()}">${esc(r.brand)}</span><span class="exk ${r.kind}">${EXK[r.kind]}</span>
+          <b class="notrans">#${esc(r.orig_order_no)}</b>${r.kind === "exchange" && r.new_order_no ? ` <span class="mute">→</span> <b class="notrans">#${esc(r.new_order_no)}</b>` : ""}
+          <span class="sp"></span><span class="mute">${ftime(r.created_at)}${r.created_by_name ? " · " + esc(r.created_by_name) : ""}</span></div>
+        ${r.customer_name || r.phone ? `<div class="exw">${esc(r.customer_name || "")}${r.phone ? ` · <a href="tel:${esc(r.phone)}">📞 ${esc(r.phone)}</a>` : ""}</div>` : ""}
+        <div class="exg">
+          <div><span>ফেরত আসছে</span><b>${esc(r.return_items || "—")}</b><em>${tk(+r.return_value || 0)}${r.reason ? " · " + esc(r.reason) : ""}</em></div>
+          ${r.kind === "exchange" ? `<div><span>নতুন পাঠানো হচ্ছে</span><b>${esc(r.new_items || "—")}</b><em>${r.new_order_amount != null ? tk(r.new_order_amount) : "দাম লেখা নেই"}</em></div>
+          <div class="exmoney"><span>নতুন ইনভয়েসে</span><b>Paid ${tk(c.paidShow)}</b><em>${c.cod ? `COD-তে নেবেন <b>${tk(c.cod)}</b>` : "COD ৳0"}${c.refund ? ` · ফেরত দিতে হবে <b>${tk(c.refund)}</b>` : ""}</em></div>`
+          : `<div class="exmoney"><span>টাকা ফেরত</span><b>${tk(c.refund)}</b><em>${esc([r.refund_method, r.refund_to].filter(Boolean).join(" · ") || "কোথায় দেবেন লেখা নেই")}</em></div>`}
+        </div>
+        <div class="exchk">
+          <label><input type="checkbox" data-k="return_received" ${r.return_received ? "checked" : ""}> 📦 পণ্য ফেরত এসেছে${r.received_at ? ` <small>${ftime(r.received_at)}</small>` : ""}</label>
+          <label><input type="checkbox" data-k="web_restocked" ${r.web_restocked ? "checked" : ""}> 🌐 ওয়েবসাইটে সেল প্রাইসে এন্ট্রি দেওয়া হয়েছে</label>
+          ${c.refund ? `<label><input type="checkbox" data-k="refund_done" ${r.refund_done ? "checked" : ""}> 💸 ${tk(c.refund)} ফেরত দেওয়া হয়েছে${r.refund_at ? ` <small>${ftime(r.refund_at)}</small>` : ""}</label>` : ""}
+        </div>
+        ${r.note ? `<div class="mute exn">📝 ${esc(r.note)}</div>` : ""}
+        <div class="row exa">${t.length ? t.map(x => `<span class="cg-chip ${x[0] === "ref" ? "nolot" : "hold"}">${x[1]}</span>`).join("") : `<span class="cg-chip ok">✅ সব কাজ শেষ</span>`}<span class="sp"></span>
+          <button class="btn ghost sm" data-a="edit">✏️ এডিট</button>${isAdmin() ? `<button class="btn ghost sm" data-a="del" title="মুছুন">🗑</button>` : ""}</div>
+      </div>`; }).join("") : `<div class="card mute" style="text-align:center;padding:30px">${rows.length ? "এই ফিল্টারে কিছু নেই" : "এখনো কোনো এক্সচেঞ্জ বা রিটার্ন লেখা হয়নি — উপরে \"➕ নতুন\" চাপুন"}</div>`;
+  };
+  draw();
+  main.querySelector("#exf").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) { S.ex.f = b.dataset.f; draw(); } };
+  const eb = main.querySelector("#exb"); if (eb) { eb.value = S.ex.brand; eb.onchange = () => { S.ex.brand = eb.value; draw(); }; }
+  main.querySelector("#exs").oninput = (e) => { S.ex.s = e.target.value; draw(); };
+  main.querySelector("#exnew").onclick = () => exForm({});
+  main.querySelector("#exlist").onchange = async (e) => {
+    const cb = e.target.closest("input[type=checkbox][data-k]"); if (!cb) return;
+    const id = cb.closest(".exc").dataset.id, r = rows.find(x => x.id === id), k = cb.dataset.k, on = cb.checked;
+    const upd = { [k]: on, updated_at: new Date().toISOString() };
+    if (k === "return_received") upd.received_at = on ? new Date().toISOString() : null;
+    if (k === "refund_done") upd.refund_at = on ? new Date().toISOString() : null;
+    try { await q(sb.from("pl_exchanges").update(upd).eq("id", id)); Object.assign(r, upd); draw(); }
+    catch (ex) { cb.checked = !on; notify(ex.message); }
+  };
+  main.querySelector("#exlist").onclick = async (e) => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    const r = rows.find(x => x.id === b.closest(".exc").dataset.id);
+    if (b.dataset.a === "edit") exForm(r);
+    if (b.dataset.a === "del") {
+      if (!await ask(`অর্ডার #${r.orig_order_no}-এর এই লেখাটা মুছে ফেলবেন?`)) return;
+      try { await q(sb.from("pl_exchanges").delete().eq("id", r.id)); rows.splice(rows.indexOf(r), 1); draw(); } catch (ex) { notify(ex.message); }
+    }
+  };
+}
+function exForm(m) {
+  const ov = document.createElement("div"); ov.className = "modal";
+  const f = (k) => esc(m[k] ?? "");
+  const brands = isSuper() ? ["Zapai", "Kido"] : [S.me.brand];
+  let kind = m.kind || "exchange";
+  ov.innerHTML = `<div class="mbox" style="max-width:620px">
+    <h2>${m.id ? "✏️ এডিট" : "➕ নতুন এক্সচেঞ্জ / রিটার্ন"}</h2>
+    <div class="seg exkind" id="x-kind"><button type="button" data-k="exchange">🔄 এক্সচেঞ্জ<small>অন্য পণ্য / সাইজ পাঠানো হবে</small></button><button type="button" data-k="refund">💸 শুধু টাকা ফেরত<small>পণ্য ফেরত, টাকা দিতে হবে</small></button></div>
+    <div class="grid supf">
+      <div><label>ব্র্যান্ড</label><select id="x-brand">${brands.map(b => `<option ${m.brand === b ? "selected" : ""}>${b}</option>`).join("")}</select></div>
+      <div><label>কারণ</label><input id="x-reason" list="x-reasons" value="${f("reason")}" placeholder="যেমন: সাইজ ছোট"><datalist id="x-reasons"><option>সাইজ ছোট</option><option>সাইজ বড়</option><option>রং পছন্দ হয়নি</option><option>ভুল পণ্য গেছে</option><option>ড্যামেজ / ত্রুটি</option></datalist></div>
+      <div class="full exsec">↩️ আগের অর্ডার (যেটার পণ্য ফেরত আসছে)</div>
+      <div><label>অর্ডার নম্বর *</label><input id="x-orig_order_no" value="${f("orig_order_no")}" placeholder="যেমন: 10245"></div>
+      <div><label>ওই অর্ডারের মোট টাকা</label><input id="x-orig_order_amount" type="number" value="${f("orig_order_amount")}"></div>
+      <div><label>কাস্টমারের নাম</label><input id="x-customer_name" value="${f("customer_name")}"></div>
+      <div><label>ফোন</label><input id="x-phone" type="tel" value="${f("phone")}"></div>
+      <div class="full"><label>কোন পণ্য ফেরত আসছে *</label><input id="x-return_items" value="${f("return_items")}" placeholder="যেমন: Baby frock pink 90cm ×1"></div>
+      <div><label>ফেরত পণ্যের দাম (সেল প্রাইস) *</label><input id="x-return_value" type="number" value="${f("return_value")}" placeholder="যেমন: 500"></div>
+      <div class="ex-only"></div>
+      <div class="full exsec ex-only">➡️ নতুন অর্ডার (যেটা পাঠানো হবে)</div>
+      <div class="ex-only"><label>নতুন অর্ডার নম্বর</label><input id="x-new_order_no" value="${f("new_order_no")}" placeholder="যেমন: 10391"></div>
+      <div class="ex-only"><label>নতুন অর্ডারের দাম</label><input id="x-new_order_amount" type="number" value="${f("new_order_amount")}" placeholder="যেমন: 1100"></div>
+      <div class="full ex-only"><label>নতুন কোন পণ্য যাচ্ছে</label><input id="x-new_items" value="${f("new_items")}" placeholder="যেমন: Baby frock pink 100cm ×1"></div>
+      <div class="full exsec rf-box">💸 টাকা ফেরত</div>
+      <div class="rf-box rf-only"><label>কত টাকা ফেরত</label><input id="x-refund_amount" type="number" value="${f("refund_amount")}" placeholder="ফাঁকা = ফেরত পণ্যের দাম"></div>
+      <div class="rf-box"><label>কীভাবে দেবেন</label><select id="x-refund_method"><option value="">—</option>${EXM.map(x => `<option ${m.refund_method === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      <div class="rf-box"><label>কোন নম্বরে / অ্যাকাউন্টে</label><input id="x-refund_to" value="${f("refund_to")}"></div>
+      <div class="full"><div class="excalc" id="x-calc"></div></div>
+      <div class="full"><label>নোট</label><textarea id="x-note" rows="2">${f("note")}</textarea></div>
+    </div>
+    <div class="row" style="margin-top:14px"><span class="err" id="x-err"></span><span class="sp"></span><button class="btn ghost" id="x-x">বাতিল</button><button class="btn" id="x-go">💾 সেভ</button></div>
+  </div>`;
+  document.body.appendChild(ov);
+  const $ = (k) => ov.querySelector("#x-" + k);
+  const val = (k) => $(k).value.trim();
+  const numv = (k) => val(k) === "" ? null : +val(k);
+  const calc = () => {
+    ov.querySelectorAll("#x-kind button").forEach(b => b.classList.toggle("on", b.dataset.k === kind));
+    ov.querySelectorAll(".ex-only").forEach(el => el.style.display = kind === "exchange" ? "" : "none");
+    ov.querySelectorAll(".rf-only").forEach(el => el.style.display = kind === "refund" ? "" : "none");
+    const c = exCalc({ kind, return_value: numv("return_value"), new_order_amount: numv("new_order_amount"), refund_amount: numv("refund_amount") });
+    ov.querySelectorAll(".rf-box").forEach(el => el.style.display = c.refund > 0 || kind === "refund" ? "" : "none");
+    const rv = numv("return_value") || 0, na = numv("new_order_amount");
+    $("calc").innerHTML = kind === "exchange"
+      ? (na == null || !rv ? `<span class="mute">ফেরত পণ্যের দাম আর নতুন অর্ডারের দাম লিখলে হিসাব দেখাবে</span>`
+        : `নতুন ইনভয়েসে <b>${tk(c.paidShow)} Paid</b> দেখান → কুরিয়ার <b>COD ${tk(c.cod)}</b> নেবে${c.refund ? `<br>নতুন পণ্যের দাম কম, তাই কাস্টমারকে <b>${tk(c.refund)} ফেরত</b> দিতে হবে` : ""}<br><span class="mute">ফেরত আসা পণ্যটা ${tk(rv)} সেল প্রাইসে ওয়েবসাইটে আবার এন্ট্রি দেবেন</span>`)
+      : `কাস্টমারকে <b>${tk(c.refund)}</b> ফেরত দিতে হবে <span class="mute">· ফেরত আসা পণ্যটা ${tk(rv)} সেল প্রাইসে ওয়েবসাইটে এন্ট্রি দেবেন</span>`;
+  };
+  ov.querySelector("#x-kind").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { kind = b.dataset.k; calc(); } };
+  ov.addEventListener("input", calc); calc();
+  ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+  $("x").onclick = () => ov.remove();
+  $("orig_order_no").focus();
+  $("go").onclick = async (e) => {
+    if (!val("orig_order_no")) return $("err").textContent = "আগের অর্ডার নম্বর লিখুন";
+    if (!val("return_items") || numv("return_value") == null) return $("err").textContent = "কোন পণ্য ফেরত আসছে আর তার দাম লিখুন";
+    const rec = { brand: val("brand"), kind, reason: val("reason"), orig_order_no: val("orig_order_no").replace(/^#/, ""), orig_order_amount: numv("orig_order_amount"), customer_name: val("customer_name"), phone: val("phone"),
+      return_items: val("return_items"), return_value: numv("return_value") || 0,
+      new_order_no: kind === "exchange" ? val("new_order_no").replace(/^#/, "") : "", new_items: kind === "exchange" ? val("new_items") : "", new_order_amount: kind === "exchange" ? numv("new_order_amount") : null,
+      refund_amount: kind === "refund" ? numv("refund_amount") : null, refund_method: val("refund_method"), refund_to: val("refund_to"), note: val("note"), updated_at: new Date().toISOString() };
+    if (!m.id) rec.created_by_name = S.me.full_name || "";
+    e.target.disabled = true;
+    try {
+      if (m.id) await q(sb.from("pl_exchanges").update(rec).eq("id", m.id)); else await q(sb.from("pl_exchanges").insert(rec));
+      ov.remove(); render();
+    } catch (ex) { $("err").textContent = ex.message; e.target.disabled = false; }
   };
 }
 
