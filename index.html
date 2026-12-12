@@ -991,7 +991,7 @@ function bindLock(main, lot) {
 }
 // অ্যাডমিন শুধু নিজের ব্র্যান্ডের লট বদলাতে পারবেন (সুপার অ্যাডমিন সব)
 // পুরোনো লটে "আগেই প্রিন্ট হয়েছে" চিহ্ন দেওয়ার বোতাম — কাজ শেষ হলে false করে দিন
-const MARK_PRINTED_BTN = true;
+const MARK_PRINTED_BTN = false;
 const lotEditable = (l) => isAdmin() && (!S.me.brand || l.brand === S.me.brand);
 // Zapai-র অ্যাডমিন Kido-র লট দেখতে আর লক করতে পারবেন
 const kidoReviewer = (l) => l.brand === "Kido" && isAdmin() && S.me.brand === "Zapai";
