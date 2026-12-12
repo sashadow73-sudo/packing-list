@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:AB;src:url(ab800.woff2);font-weight:800}
+@font-face{font-family:AB;src:url(ab700.woff2);font-weight:700}
+@font-face{font-family:IN;src:url(in900.woff2);font-weight:900}
+@font-face{font-family:IN;src:url(in800.woff2);font-weight:800}
+@page{size:3in 4in;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:3in;height:4in;background:#fff;color:#000}
+.s{width:3in;height:4in;padding:.1in;display:flex;flex-direction:column;page-break-after:always;break-after:page}
+html,body{height:auto}
+@media screen{body{background:#e5e7eb;padding:20px;width:auto}.s{background:#fff;margin:0 auto 16px;box-shadow:0 2px 10px rgba(0,0,0,.15)}}
+.frame{flex:1;border:3.5px solid #000;border-radius:.14in;display:flex;flex-direction:column;overflow:hidden}
+.top{background:#000;color:#fff;text-align:center;padding:.09in .08in .07in}
+.top .en{font:900 .5in/1 IN;letter-spacing:.04in}
+.top .bn{font:800 .27in/1.15 AB;margin-top:.03in}
+.mid{display:flex;align-items:center;gap:.1in;padding:.1in .14in .04in}
+.mid svg{flex:0 0 1.05in;height:1.05in}
+.mid .t{font:800 .2in/1.2 AB}
+.mid .t small{display:block;font:800 .105in/1.25 IN;letter-spacing:.012in;margin-top:.04in}
+.ic{display:grid;grid-template-columns:repeat(3,1fr);gap:.06in;padding:.04in .12in .06in}
+.ic div{border:2.5px solid #000;border-radius:.08in;text-align:center;padding:.04in .02in .03in}
+.ic svg{width:.42in;height:.42in;display:block;margin:0 auto}
+.ic span{display:block;font:700 .088in/1.15 AB;margin-top:.01in}
+.note{margin:0 .12in;border-top:2px dashed #000;padding:.05in 0 0;text-align:center;font:700 .1in/1.3 AB}
+.ft{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:.07in;padding:.05in .1in .07in}
+.ft img{width:.34in;height:.34in}
+.ft b{font:900 .19in/1 IN;letter-spacing:.005in}
+</style></head><body><template id="t"><div class="s"><div class="frame">
+  <div class="top"><div class="en">FRAGILE</div><div class="bn">সাবধান! কাচের পণ্য</div></div>
+  <div class="mid">
+    <svg viewBox="0 0 100 100" fill="none" stroke="#000" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M26 8h48l-5 34c-2 13-10 20-19 20s-17-7-19-20z"/>
+      <path d="M50 62v24M32 92h36"/>
+      <path d="M52 8l-6 13 9 6-7 14" stroke-width="5"/>
+      <path d="M30 30h40" stroke-width="4" opacity=".0"/>
+    </svg>
+    <div class="t">ভেঙে যেতে পারে —<br>আস্তে ধরুন, আস্তে নামান<small>HANDLE WITH CARE</small></div>
+  </div>
+  <div class="ic">
+    <div><svg viewBox="0 0 48 48" fill="none" stroke="#000" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 40V12M7 20l8-8 8 8M33 40V12M25 20l8-8 8 8M6 44h36"/></svg><span>এই দিক উপরে</span></div>
+    <div><svg viewBox="0 0 48 48" fill="none" stroke="#000" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="22" width="22" height="18" rx="2"/><path d="M24 4v10M18 9l6 6 6-6"/><circle cx="24" cy="24" r="21" stroke-width="3.5"/><path d="M9 39 39 9" stroke-width="3.5"/></svg><span>ছুড়বেন না</span></div>
+    <div><svg viewBox="0 0 48 48" fill="none" stroke="#000" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="27" width="22" height="14" rx="2"/><rect x="15" y="9" width="18" height="12" rx="2"/><circle cx="24" cy="24" r="21" stroke-width="3.5"/><path d="M9 39 39 9" stroke-width="3.5"/></svg><span>উপরে ভারী কিছু নয়</span></div>
+  </div>
+  <div class="note">পার্সেল খোলার সময় ভিডিও করে রাখুন</div>
+  <div class="ft"><img src="logo_bw.png" alt=""><b>zapai.com.bd</b></div>
+</div></div></template>
+<script>const n=Math.max(1,Math.min(500,+new URLSearchParams(location.search).get("n")||1));const t=document.getElementById("t").innerHTML;document.body.insertAdjacentHTML("beforeend",t.repeat(n));document.title="Fragile sticker ×"+n;Promise.all([document.fonts.ready,...[...document.images].map(i=>i.complete?1:new Promise(r=>i.onload=i.onerror=r))]).then(()=>setTimeout(()=>{if(new URLSearchParams(location.search).get("print")!=="0")print()},300));</script>
+</body></html>

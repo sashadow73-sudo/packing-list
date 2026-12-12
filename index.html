@@ -453,6 +453,7 @@
   .pl-ser{display:inline-block;padding:1px 10px;margin-right:4px;border-radius:8px;background:#0f172a;color:#fff;font-weight:800} @media print{.pl-ser{border:2px solid #000;background:#fff!important;color:#000!important}}
   .prmk{font:inherit;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid #86efac;background:#f0fdf4;color:#166534;cursor:pointer} .prmk:hover{background:#dcfce7} .prmk:disabled{opacity:.5}
   .prd{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
+  .readystk{display:flex;gap:16px;align-items:center;flex-wrap:wrap} .readystk img{width:110px;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff} .readystk .rs-b{flex:1;min-width:220px}
   .ro-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,var(--pri) 12%,transparent);color:var(--pri);margin-right:8px}
   .cg-ro input:disabled,.cg-ro select:disabled{opacity:1;color:inherit;background:transparent;border-color:transparent;-webkit-text-fill-color:currentColor;appearance:none;-webkit-appearance:none}
   .modal{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:80;display:grid;place-items:center;padding:16px}
@@ -2627,7 +2628,15 @@ async function viewStickers(main) {
   const st = stkLoad() || { w: 3, h: 2, paper: "roll", brand: S.me.brand || "Kido", showBrand: true, border: false, list: [{ text: "80cm - 1 year", sub: "", qty: 50 }] };
   const SIZES = ["70cm - 6-9M", "80cm - 1 year", "80cm - 1.5 year", "90cm - 2 year", "100cm - 3 year", "110cm - 4 year", "120cm - 5 year", "130cm - 6 year", "140cm - 7 year"];
   const save = () => stkSave(st);
+  const zp = !S.me.brand || S.me.brand === "Zapai";
+  setTimeout(() => { const b = main.querySelector("#frp"); if (b) b.onclick = () => { const n = Math.max(1, Math.min(500, +main.querySelector("#frq").value || 1)); window.open(`stickers/fragile-zapai.html?n=${n}`, "_blank"); }; }, 0);
   main.innerHTML = `
+  ${zp ? `<div class="card readystk">
+    <img src="stickers/fragile-preview.png" alt="">
+    <div class="rs-b"><h2 style="margin:0 0 4px">📦 তৈরি স্টিকার — সাবধান! কাচের পণ্য</h2>
+      <p class="mute" style="margin:0 0 10px">Zapai · থার্মাল প্রিন্টার · ৩ × ৪ ইঞ্চি (চওড়া ৩, উচ্চতা ৪)। প্রিন্টারের কাগজের মাপ 3×4 inch বেছে নিন।</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><label style="margin:0">কত পিস</label><input id="frq" type="number" min="1" max="500" value="10" style="width:90px"><button class="btn" id="frp">🖨️ প্রিন্ট করুন</button><a class="btn ghost" href="stickers/fragile-zapai.html?n=1&print=0" target="_blank" rel="noopener">👁️ দেখুন</a></div>
+    </div></div>` : ""}
   <div class="stkwrap">
     <div class="card">
       <h2>⚙️ স্টিকারের মাপ</h2>
