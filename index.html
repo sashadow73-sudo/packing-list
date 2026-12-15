@@ -3091,7 +3091,11 @@ async function viewCargoBill(main) {
     const kg = L.reduce((a, l) => a + num(l.weight_kg), 0);
     main.querySelector("#bsum").innerHTML = tile(`বিলে মোট (${L.length} কার্টন)`, tk(tot)) + (kg ? tile("মোট ওজন", fmt(kg, 1) + " কেজি" + (tot ? ` · গড় ৳${Math.round(tot / kg)}/কেজি` : "")) : "") + tile(`⏸ আটকে রাখা (${hold.length})`, "− " + tk(hold.reduce((a, l) => a + num(l.amount), 0)), hold.length ? "warn" : "") + (pend.length ? tile("⏳ বিল আসেনি", pend.length + " কার্টন", "warn") : "") + tile("খাতায় ধরা হবে", tk(cnt), "ok") + tile("Zapai-র ভাগ", tk(br.Zapai), "zp") + tile("Kido-র ভাগ", tk(br.Kido), "kd") + (br[""] > 0.5 ? tile("ব্র্যান্ড বসানো হয়নি", tk(br[""]), "warn") : "");
   };
+  // ট্র্যাকিং মিললে ব্র্যান্ড আর প্যাকিং লিস্ট নিজে বসে, কেউ বদলাতে পারে না (ডাটাবেসের ট্রিগারও এটা জোর করে)
+  const trkHit = (l) => l.tracking_no ? TI.find(l.tracking_no) : null;
+  const LOCKT = ' disabled title="ট্র্যাকিং মিলেছে — ব্র্যান্ড আর প্যাকিং লিস্ট নিজে বসেছে, বদলানো যাবে না"';
   const draw = () => {
+    L.forEach(l => { const h = trkHit(l); if (h && (l.lot_id !== h.id || l.brand !== h.brand)) { l.lot_id = h.id; l.brand = h.brand; } });
     tb.innerHTML = L.map((l, n) => `<tr data-n="${n}" class="st-${l.status}">
       <td><input type="checkbox" class="bsel" aria-label="বাছুন"></td>
       <td><input class="f-t" value="${esc(l.line_type)}" style="width:62px"></td>
@@ -3100,8 +3104,8 @@ async function viewCargoBill(main) {
       <td class="n"><input class="f-r" type="number" step="1" value="${l.rate ?? ""}" placeholder="${l.weight_kg && l.amount ? "≈" + Math.round(num(l.amount) / num(l.weight_kg)) : "৳"}" style="width:80px;text-align:right"></td>
       <td class="n"><input class="f-a" type="number" step="1" value="${l.amount ?? ""}" placeholder="বিল নেই" style="width:100px;text-align:right"></td>
       <td><input class="f-k" value="${esc(l.tracking_no || "")}" placeholder="ট্র্যাকিং" style="width:150px;font-family:Inter">${l.tracking_no ? (TI.find(l.tracking_no) ? `<div class="trk-ok">✅ ${esc((TI.find(l.tracking_no).title || "").trim() || lotLabel(TI.find(l.tracking_no)))}</div>` : `<div class="trk-no">প্যাকিং লিস্টে এই ট্র্যাকিং নেই</div>`) : `<div class="trk-no">ট্র্যাকিং লেখা নেই — মেলানো যায়নি</div>`}</td>
-      <td><select class="f-b"><option value="">—</option><option ${l.brand === "Zapai" ? "selected" : ""}>Zapai</option><option ${l.brand === "Kido" ? "selected" : ""}>Kido</option></select></td>
-      <td><select class="f-l" style="max-width:200px"><option value="">—</option>${lots.filter(x => !l.brand || x.brand === l.brand || x.id === l.lot_id).map(x => `<option value="${x.id}" ${x.id === l.lot_id ? "selected" : ""}>${esc(lotName(x))}</option>`).join("")}</select></td>
+      <td><select class="f-b"${trkHit(l) ? LOCKT : ""}><option value="">—</option><option ${l.brand === "Zapai" ? "selected" : ""}>Zapai</option><option ${l.brand === "Kido" ? "selected" : ""}>Kido</option></select></td>
+      <td><select class="f-l" style="max-width:200px"${trkHit(l) ? LOCKT : ""}><option value="">—</option>${lots.filter(x => !l.brand || x.brand === l.brand || x.id === l.lot_id).map(x => `<option value="${x.id}" ${x.id === l.lot_id ? "selected" : ""}>${esc(lotName(x))}</option>`).join("")}</select></td>
       <td><select class="f-s">${Object.entries(CL_ST).map(([k, v]) => `<option value="${k}" ${l.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
       <td><input class="f-n" value="${esc([l.hold_note, l.remarks].filter(Boolean).join(" · "))}" placeholder="${l.status === "hold" ? "কেন আটকে রাখলেন?" : "মন্তব্য"}" style="min-width:140px">${l.sheet_status ? `<div class="mute" style="font-size:11px">শিটে: ${esc(l.sheet_status)}</div>` : ""}</td>
       <td><button class="btn ghost sm f-del" title="মুছুন">🗑</button></td></tr>`).join("") || `<tr><td colspan="9" class="mute">কোনো লাইন নেই — খাতার পেজ থেকে "📋 শিট থেকে পেস্ট" করুন, বা "+ লাইন" দিন।</td></tr>`;
@@ -3137,7 +3141,10 @@ async function viewCargoBill(main) {
   const selected = () => [...tb.querySelectorAll(".bsel")].map((c, n) => c.checked ? L[n] : null).filter(Boolean);
   main.querySelector("#ball").onchange = (e) => tb.querySelectorAll(".bsel").forEach(c => c.checked = e.target.checked);
   const bulk = async (f) => {
-    const sel = selected(); if (!sel.length) { notify("আগে বাঁ পাশের ঘরে টিক দিয়ে লাইন বাছুন"); return; }
+    const all = selected(); if (!all.length) { notify("আগে বাঁ পাশের ঘরে টিক দিয়ে লাইন বাছুন"); return; }
+    const sel = all.filter(l => !trkHit(l));
+    if (!sel.length) { notify("বাছাই করা সব লাইনের ট্র্যাকিং মিলে গেছে — এগুলোর ব্র্যান্ড আর প্যাকিং লিস্ট বদলানো যায় না"); main.querySelector("#ball").checked = false; draw(); return; }
+    if (sel.length < all.length) notify((all.length - sel.length) + "টা লাইনের ট্র্যাকিং মেলা, সেগুলো বাদ রেখে বাকিগুলো বদলানো হচ্ছে");
     sel.forEach(f); show("⏳ সেভ হচ্ছে…", "more");
     try { for (const l of sel) await q(sb.from("pl_cargo_lines").update({ brand: l.brand || null, lot_id: l.lot_id || null }).eq("id", l.id)); show("✅ সেভ হয়েছে", "ok"); } catch (e) { show("❌ " + e.message, "bad"); }
     main.querySelector("#ball").checked = false; draw();
