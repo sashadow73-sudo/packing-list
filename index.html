@@ -1148,7 +1148,7 @@ async function viewLots(main) {
     ${isAdmin() ? `<div class="stat"><span class="si t3">¥</span><div><div class="sv">${yuan(rmbT(lots.filter(l => !l.locked)))}</div><div class="sl">চলমান লটে মোট অর্ডার</div></div></div>` : ""}
   </div>
   ${brands.length ? `<div class="brandbar">${brands.map(b => { const L = lots.filter(l => l.brand === b); return `<div class="bcard ${b.toLowerCase()} ${S.lbrand === b ? "sel" : S.lbrand ? "dim" : ""}" data-br="${b}" role="button" title="শুধু ${b}-এর লট দেখুন (আবার চাপলে সব)"><div class="bn">${b}</div><div class="bx">${L.length} টি লট · ${sum(L).toLocaleString("en-IN")} পিস${rmbT(L) ? ` · ${yuan(rmbT(L))}` : ""}</div></div>`; }).join("")}</div>` : ""}
-  <div class="stabs no-print">${[["active", "📋 চলমান সব"], ["print", "🖨️ প্রিন্ট বাকি"], ["coming", "🚚 আসছে"], ["work", "📥 মাল এসেছে, কাজ চলছে"], ["done", "✅ সম্পন্ন (লক)"]].map(([k, n]) =>
+  <div class="stabs no-print">${[["active", "📋 চলমান সব"], ["coming", "🚚 আসছে"], ["work", "📥 মাল এসেছে, কাজ চলছে"], ["done", "✅ সম্পন্ন (লক)"]].map(([k, n]) =>
     `<button data-st="${k}" class="${(S.stage || "active") === k ? "on" : ""}">${n} <span class="cnt" data-cnt="${k}"></span></button>`).join("")}</div>
   <div class="toolbar no-print">
     <input id="search" placeholder="🔍 নাম / ট্র্যাকিং / পণ্য / সাপ্লায়ার / অর্ডার নং খুঁজুন">
@@ -1163,6 +1163,7 @@ async function viewLots(main) {
   const fb = main.querySelector("#fab"); if (fb) fb.onclick = () => go("new");
   const draw = () => {
     const s = main.querySelector("#search").value.toLowerCase().trim(), b = main.querySelector("#fb").value, st = main.querySelector("#fs").value, sh = main.querySelector("#fsh").value;
+    if (S.stage === "print") S.stage = "active";
     const sg = S.stage || "active";
     S.lbrand = b;
     main.querySelectorAll("[data-br]").forEach(c => { c.classList.toggle("sel", b === c.dataset.br); c.classList.toggle("dim", !!b && b !== c.dataset.br); });
