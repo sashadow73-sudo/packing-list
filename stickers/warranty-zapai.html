@@ -22,16 +22,20 @@ html,body{background:#fff;color:#000}
 .hd .t{margin-left:auto;text-align:right}
 .hd .t b{display:block;font:800 .15in/1.05 AB}
 .hd .t span{display:block;font:900 .07in/1 IN;letter-spacing:.03in;margin-top:.02in}
-.bd{flex:1;display:grid;grid-template-columns:1fr auto;gap:.04in .08in;padding:.06in .1in .03in;align-content:center}
-.f{display:flex;align-items:flex-end;gap:.05in;font:700 .095in/1 AB;white-space:nowrap}
-.f i{flex:1;font-style:normal;border-bottom:1.6px solid #000;min-height:.16in;font:800 .12in/1 IN;padding:0 .02in .015in;text-align:center;letter-spacing:.005in}
+.bd{flex:1;display:grid;grid-template-columns:1fr auto;gap:.035in .08in;padding:.045in .1in .02in;align-content:center}
+.f{display:flex;align-items:flex-end;gap:.05in;font:800 .078in/1 IN;letter-spacing:.004in;white-space:nowrap}
+.f i{flex:1;font-style:normal;border-bottom:1.6px solid #000;min-height:.15in;font:800 .11in/1 IN;padding:0 .02in .015in;text-align:center;letter-spacing:.005in}
 .f.full{grid-column:1/-1}
-.mo{grid-row:span 2;border:2.5px solid #000;border-radius:.08in;width:.78in;text-align:center;padding:.04in .02in;display:flex;flex-direction:column;justify-content:center}
+.mo{grid-row:span 3;border:2.5px solid #000;border-radius:.08in;width:.78in;text-align:center;padding:.04in .02in;display:flex;flex-direction:column;justify-content:center}
 .mo .n{font:900 .32in/1 IN;min-height:.32in}
 .mo .n:empty{border-bottom:1.6px solid #000;margin:0 .1in .02in}
-.mo .l{font:800 .1in/1.1 AB}
+.mo .l{font:900 .1in/1.1 IN;letter-spacing:.01in}
 .mo .l small{display:block;font:800 .055in/1 IN;letter-spacing:.02in}
-.ft{border-top:1.6px dashed #000;margin:0 .1in;padding:.035in 0 .045in;text-align:center;font:700 .072in/1.25 AB}
+.f.oid i{font:900 .125in/1 IN;letter-spacing:.012in}
+.bc{display:flex;justify-content:center;padding:0 .1in}
+.bc svg{height:.2in;max-width:100%}
+.bc:empty{display:none}
+.ft{border-top:1.6px dashed #000;margin:.02in .1in 0;padding:.03in 0 .04in;text-align:center;font:800 .058in/1.25 IN;letter-spacing:.006in}
 @media screen{
   body{background:#e5e7eb;padding:18px;font-family:system-ui,sans-serif}
   .s{background:#fff;margin:0 auto 16px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
@@ -46,28 +50,39 @@ html,body{background:#fff;color:#000}
 </style></head><body>
 <div class="bar">
   <h1>🛡️ Zapai ওয়ারেন্টি স্টিকার (3×4 লেবেলে ২টা)</h1>
+  <label style="grid-column:1/-1">Zapai অর্ডার আইডি<input id="o" placeholder="যেমন ZP-10234" style="font-family:Inter,system-ui;font-weight:700;letter-spacing:.5px"></label>
   <label>কেনার তারিখ<input id="d" type="date"></label>
   <label>ওয়ারেন্টি (মাস)<input id="m" type="number" min="1" max="60" placeholder="যেমন 6"></label>
   <label>পণ্যের নাম (ঐচ্ছিক)<input id="p" placeholder="যেমন Desk lamp"></label>
   <label>কয়টা লেবেল (প্রতিটায় ২টা স্টিকার)<input id="n" type="number" min="1" max="250" value="1"></label>
-  <div class="hint">যে ঘর ফাঁকা রাখবেন, স্টিকারে সেখানে দাগ থাকবে — হাতে লিখে দিতে পারবেন। তারিখ আর মাস দিলে মেয়াদ শেষের তারিখ নিজে বসে যাবে। প্রিন্টে: Xprinter, Margins = None, Scale = 100%।</div>
+  <div class="hint">অর্ডার আইডি দিলে নম্বরের সাথে বারকোডও ছাপা হবে — স্ক্যান করে অর্ডার খোঁজা যাবে। Zapai থেকে লিংকে ?order=ZP-10234&amp;d=2026-12-23&amp;m=6&amp;p=Desk%20lamp দিয়ে খুললে সব নিজে বসে যায়। যে ঘর ফাঁকা রাখবেন, স্টিকারে সেখানে দাগ থাকবে — হাতে লিখে দিতে পারবেন। তারিখ আর মাস দিলে মেয়াদ শেষের তারিখ নিজে বসে যাবে। প্রিন্টে: Xprinter, Margins = None, Scale = 100%।</div>
   <button id="go">🖨️ প্রিন্ট করুন</button>
 </div>
 <div id="out"></div>
 <template id="t"><div class="c"><div class="card">
-  <div class="hd"><img src="logo_bw.png" alt=""><div class="w">zapai.com.bd<small>ORIGINAL PRODUCT</small></div><div class="t"><b>ওয়ারেন্টি কার্ড</b><span>WARRANTY</span></div></div>
+  <div class="hd"><img src="logo_bw.png" alt=""><div class="w">zapai.com.bd<small>ORIGINAL PRODUCT</small></div><div class="t"><b style="font:900 .14in/1.05 IN;letter-spacing:.01in">WARRANTY</b><span>CARD</span></div></div>
   <div class="bd">
-    <div class="f">পণ্য:<i data-k="p"></i></div>
-    <div class="mo"><div class="n" data-k="m"></div><div class="l">মাস<small>WARRANTY</small></div></div>
-    <div class="f">কেনার তারিখ:<i data-k="d"></i></div>
-    <div class="f full">মেয়াদ শেষ:<i data-k="e"></i></div>
+    <div class="f oid">ORDER ID<i data-k="o"></i></div>
+    <div class="mo"><div class="n" data-k="m"></div><div class="l">MONTHS<small>WARRANTY</small></div></div>
+    <div class="f">PRODUCT<i data-k="p"></i></div>
+    <div class="f">PURCHASED<i data-k="d"></i></div>
+    <div class="f full">VALID UNTIL<i data-k="e"></i></div>
   </div>
-  <div class="ft">ওয়ারেন্টি পেতে এই স্টিকারটি অক্ষত রাখুন · তুলে ফেললে ওয়ারেন্টি বাতিল</div>
+  <div class="bc" data-bc></div>
+  <div class="ft">Keep this sticker intact to claim warranty · Void if removed or damaged</div>
 </div></div></template>
 <script>
 const Q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i);
 const fmt = (dt) => String(dt.getDate()).padStart(2, "0") + "/" + String(dt.getMonth() + 1).padStart(2, "0") + "/" + dt.getFullYear();
-$("d").value = Q.get("d") || ""; $("m").value = Q.get("m") || ""; $("p").value = Q.get("p") || ""; $("n").value = Q.get("n") || 1;
+$("o").value = Q.get("order") || Q.get("o") || ""; $("d").value = Q.get("d") || ""; $("m").value = Q.get("m") || ""; $("p").value = Q.get("p") || ""; $("n").value = Q.get("n") || 1;
+// Code 128-B বারকোড (SVG) — অর্ডার আইডি স্ক্যান করে খোঁজার জন্য
+const C128 = "212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112".split(" ");
+function code128(txt) {
+  const codes = [104]; for (const ch of txt) { const c = ch.charCodeAt(0) - 32; if (c >= 0 && c < 95) codes.push(c); }
+  let sum = 104; codes.slice(1).forEach((c, i) => sum += c * (i + 1)); codes.push(sum % 103, 106);
+  let x = 10, r = ""; for (const c of codes) { const p = C128[c]; for (let i = 0; i < p.length; i++) { const w = +p[i]; if (i % 2 === 0) r += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w; } }
+  return `<svg viewBox="0 0 ${x + 10} 40" preserveAspectRatio="none" style="width:${(x + 20) * 0.0105}in" shape-rendering="crispEdges">${r}</svg>`;
+}
 function draw() {
   const n = Math.max(1, Math.min(250, +$("n").value || 1)), m = Math.max(0, Math.min(60, Math.round(+$("m").value || 0)));
   let d = "", e = "";
@@ -75,14 +90,16 @@ function draw() {
     const [y, mo, da] = $("d").value.split("-").map(Number), dt = new Date(y, mo - 1, da); d = fmt(dt);
     if (m) { const end = new Date(y, mo - 1 + m, da); if (end.getDate() !== da) end.setDate(0); end.setDate(end.getDate() - 1); e = fmt(end); }
   }
-  const v = { p: $("p").value.trim(), m: m ? String(m) : "", d, e };
+  const o = $("o").value.trim().toUpperCase();
+  const v = { o, p: $("p").value.trim(), m: m ? String(m) : "", d, e };
   const one = document.createElement("div"); one.innerHTML = $("t").innerHTML;
   one.querySelectorAll("[data-k]").forEach(x => x.textContent = v[x.dataset.k]);
+  one.querySelector("[data-bc]").innerHTML = o ? code128(o) : "";
   const label = `<div class="s">${one.innerHTML}${one.innerHTML}</div>`;
   $("out").innerHTML = label.repeat(n);
   document.title = "Zapai warranty sticker ×" + n * 2;
 }
-["d", "m", "p", "n"].forEach(i => $(i).oninput = draw);
+["o", "d", "m", "p", "n"].forEach(i => $(i).oninput = draw);
 $("go").onclick = () => { draw(); Promise.all([document.fonts.ready, ...[...document.images].map(i => i.complete ? 1 : new Promise(r => i.onload = i.onerror = r))]).then(() => setTimeout(print, 200)); };
 draw();
 </script>
