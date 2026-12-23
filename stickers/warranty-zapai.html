@@ -22,18 +22,19 @@ html,body{background:#fff;color:#000}
 .hd .t{margin-left:auto;text-align:right}
 .hd .t b{display:block;font:800 .15in/1.05 AB}
 .hd .t span{display:block;font:900 .07in/1 IN;letter-spacing:.03in;margin-top:.02in}
-.bd{flex:1;display:grid;grid-template-columns:1fr auto;gap:.035in .08in;padding:.045in .1in .02in;align-content:center}
-.f{display:flex;align-items:flex-end;gap:.05in;font:800 .078in/1 IN;letter-spacing:.004in;white-space:nowrap}
-.f i{flex:1;font-style:normal;border-bottom:1.6px solid #000;min-height:.15in;font:800 .11in/1 IN;padding:0 .02in .015in;text-align:center;letter-spacing:.005in}
-.f.full{grid-column:1/-1}
-.mo{grid-row:span 3;border:2.5px solid #000;border-radius:.08in;width:.78in;text-align:center;padding:.04in .02in;display:flex;flex-direction:column;justify-content:center}
-.mo .n{font:900 .32in/1 IN;min-height:.32in}
+.bd{flex:1;display:grid;grid-template-columns:minmax(0,1fr) .7in;gap:.03in .08in;padding:.05in .1in .02in;align-content:center}
+.f{display:grid;grid-template-columns:.6in minmax(0,1fr);align-items:baseline;min-width:0;font:800 .07in/1 IN;letter-spacing:.004in;white-space:nowrap}
+.f i{display:block;min-width:0;overflow:hidden;text-overflow:clip;font-style:normal;border-bottom:1.6px solid #000;height:.17in;font:800 .105in/1 IN;padding:.045in .02in 0;text-align:left;letter-spacing:.005in}
+.mo{grid-row:1/span 4;grid-column:2;align-self:stretch;border:2.5px solid #000;border-radius:.08in;width:.7in;overflow:hidden;text-align:center;padding:.04in .02in;display:flex;flex-direction:column;justify-content:center}
+.mo .n{font:900 .34in/1 IN;min-height:.34in;letter-spacing:-.01in}
+.mo .n.two{font-size:.3in}
 .mo .n:empty{border-bottom:1.6px solid #000;margin:0 .1in .02in}
-.mo .l{font:900 .1in/1.1 IN;letter-spacing:.01in}
-.mo .l small{display:block;font:800 .055in/1 IN;letter-spacing:.02in}
-.f.oid i{font:900 .125in/1 IN;letter-spacing:.012in}
+.mo .l{font:900 .085in/1.1 IN;letter-spacing:.005in}
+.mo .l small{display:block;font:800 .046in/1 IN;letter-spacing:.012in;margin-top:.01in}
+.f.oid i{font:900 .115in/1 IN;letter-spacing:.008in;padding-top:.04in}
+.f.oid i.sm{font-size:.095in;letter-spacing:.002in;padding-top:.055in}
 .bc{display:flex;justify-content:center;padding:0 .1in}
-.bc svg{height:.2in;max-width:100%}
+.bc svg{height:.19in;max-width:2.45in}
 .bc:empty{display:none}
 .ft{border-top:1.6px dashed #000;margin:.02in .1in 0;padding:.03in 0 .04in;text-align:center;font:800 .058in/1.25 IN;letter-spacing:.006in}
 @media screen{
@@ -66,7 +67,7 @@ html,body{background:#fff;color:#000}
     <div class="mo"><div class="n" data-k="m"></div><div class="l">MONTHS<small>WARRANTY</small></div></div>
     <div class="f">PRODUCT<i data-k="p"></i></div>
     <div class="f">PURCHASED<i data-k="d"></i></div>
-    <div class="f full">VALID UNTIL<i data-k="e"></i></div>
+    <div class="f">VALID UNTIL<i data-k="e"></i></div>
   </div>
   <div class="bc" data-bc></div>
   <div class="ft">Keep this sticker intact to claim warranty · Void if removed or damaged</div>
@@ -81,7 +82,7 @@ function code128(txt) {
   const codes = [104]; for (const ch of txt) { const c = ch.charCodeAt(0) - 32; if (c >= 0 && c < 95) codes.push(c); }
   let sum = 104; codes.slice(1).forEach((c, i) => sum += c * (i + 1)); codes.push(sum % 103, 106);
   let x = 10, r = ""; for (const c of codes) { const p = C128[c]; for (let i = 0; i < p.length; i++) { const w = +p[i]; if (i % 2 === 0) r += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w; } }
-  return `<svg viewBox="0 0 ${x + 10} 40" preserveAspectRatio="none" style="width:${(x + 20) * 0.0105}in" shape-rendering="crispEdges">${r}</svg>`;
+  return `<svg viewBox="0 0 ${x + 10} 40" preserveAspectRatio="none" style="width:${Math.min(2.45, (x + 20) * 0.0105)}in" shape-rendering="crispEdges">${r}</svg>`;
 }
 function draw() {
   const n = Math.max(1, Math.min(250, +$("n").value || 1)), m = Math.max(0, Math.min(60, Math.round(+$("m").value || 0)));
@@ -94,6 +95,8 @@ function draw() {
   const v = { o, p: $("p").value.trim(), m: m ? String(m) : "", d, e };
   const one = document.createElement("div"); one.innerHTML = $("t").innerHTML;
   one.querySelectorAll("[data-k]").forEach(x => x.textContent = v[x.dataset.k]);
+  if (o.length > 11) one.querySelector('[data-k="o"]').classList.add("sm");
+  if (v.m.length > 1) one.querySelector('[data-k="m"]').classList.add("two");
   one.querySelector("[data-bc]").innerHTML = o ? code128(o) : "";
   const label = `<div class="s">${one.innerHTML}${one.innerHTML}</div>`;
   $("out").innerHTML = label.repeat(n);
