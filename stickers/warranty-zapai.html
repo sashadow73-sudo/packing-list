@@ -102,5 +102,6 @@ function draw() {
 ["o", "d", "m", "p", "n"].forEach(i => $(i).oninput = draw);
 $("go").onclick = () => { draw(); Promise.all([document.fonts.ready, ...[...document.images].map(i => i.complete ? 1 : new Promise(r => i.onload = i.onerror = r))]).then(() => setTimeout(print, 200)); };
 draw();
+if (Q.get("print") === "1") $("go").click();
 </script>
 </body></html>
