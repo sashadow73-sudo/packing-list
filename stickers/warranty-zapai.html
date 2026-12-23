@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zapai warranty sticker</title>
+<style>
+@font-face{font-family:AB;src:url(ab800.woff2);font-weight:800}
+@font-face{font-family:AB;src:url(ab700.woff2);font-weight:700}
+@font-face{font-family:IN;src:url(in900.woff2);font-weight:900}
+@font-face{font-family:IN;src:url(in800.woff2);font-weight:800}
+@page{size:3in 4in;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#fff;color:#000}
+/* একটা 3×4 লেবেলে দুইটা 3×2 ওয়ারেন্টি স্টিকার — সব লেখা সাদার উপর কালো (থার্মাল প্রিন্টারে কালো ব্যাকগ্রাউন্ড ছাপে না) */
+.s{width:3in;height:4in;display:flex;flex-direction:column;page-break-after:always;break-after:page;overflow:hidden}
+.c{height:2in;padding:.09in .1in;display:flex}
+.c+.c{border-top:1.5px dashed #000}
+.card{flex:1;border:3px solid #000;border-radius:.12in;display:flex;flex-direction:column;overflow:hidden}
+.hd{display:flex;align-items:center;gap:.06in;padding:.06in .09in .05in;border-bottom:2.5px solid #000}
+.hd img{width:.3in;height:.3in}
+.hd .w{font:900 .135in/1 IN;letter-spacing:.006in}
+.hd .w small{display:block;font:800 .062in/1 IN;letter-spacing:.012in;margin-top:.025in}
+.hd .t{margin-left:auto;text-align:right}
+.hd .t b{display:block;font:800 .15in/1.05 AB}
+.hd .t span{display:block;font:900 .07in/1 IN;letter-spacing:.03in;margin-top:.02in}
+.bd{flex:1;display:grid;grid-template-columns:1fr auto;gap:.04in .08in;padding:.06in .1in .03in;align-content:center}
+.f{display:flex;align-items:flex-end;gap:.05in;font:700 .095in/1 AB;white-space:nowrap}
+.f i{flex:1;font-style:normal;border-bottom:1.6px solid #000;min-height:.16in;font:800 .12in/1 IN;padding:0 .02in .015in;text-align:center;letter-spacing:.005in}
+.f.full{grid-column:1/-1}
+.mo{grid-row:span 2;border:2.5px solid #000;border-radius:.08in;width:.78in;text-align:center;padding:.04in .02in;display:flex;flex-direction:column;justify-content:center}
+.mo .n{font:900 .32in/1 IN;min-height:.32in}
+.mo .n:empty{border-bottom:1.6px solid #000;margin:0 .1in .02in}
+.mo .l{font:800 .1in/1.1 AB}
+.mo .l small{display:block;font:800 .055in/1 IN;letter-spacing:.02in}
+.ft{border-top:1.6px dashed #000;margin:0 .1in;padding:.035in 0 .045in;text-align:center;font:700 .072in/1.25 AB}
+@media screen{
+  body{background:#e5e7eb;padding:18px;font-family:system-ui,sans-serif}
+  .s{background:#fff;margin:0 auto 16px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+  .bar{max-width:520px;margin:0 auto 18px;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 2px 10px rgba(0,0,0,.08);display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;font-size:14px}
+  .bar h1{grid-column:1/-1;font-size:17px;font-family:AB,system-ui}
+  .bar label{display:flex;flex-direction:column;gap:4px;font-weight:600;color:#374151}
+  .bar input{font:inherit;padding:8px 10px;border:1px solid #d1d5db;border-radius:9px}
+  .bar .hint{grid-column:1/-1;font-size:12.5px;color:#6b7280;line-height:1.45}
+  .bar button{grid-column:1/-1;font:700 15px system-ui;padding:11px;border:0;border-radius:10px;background:#111;color:#fff;cursor:pointer}
+}
+@media print{.bar{display:none}}
+</style></head><body>
+<div class="bar">
+  <h1>🛡️ Zapai ওয়ারেন্টি স্টিকার (3×4 লেবেলে ২টা)</h1>
+  <label>কেনার তারিখ<input id="d" type="date"></label>
+  <label>ওয়ারেন্টি (মাস)<input id="m" type="number" min="1" max="60" placeholder="যেমন 6"></label>
+  <label>পণ্যের নাম (ঐচ্ছিক)<input id="p" placeholder="যেমন Desk lamp"></label>
+  <label>কয়টা লেবেল (প্রতিটায় ২টা স্টিকার)<input id="n" type="number" min="1" max="250" value="1"></label>
+  <div class="hint">যে ঘর ফাঁকা রাখবেন, স্টিকারে সেখানে দাগ থাকবে — হাতে লিখে দিতে পারবেন। তারিখ আর মাস দিলে মেয়াদ শেষের তারিখ নিজে বসে যাবে। প্রিন্টে: Xprinter, Margins = None, Scale = 100%।</div>
+  <button id="go">🖨️ প্রিন্ট করুন</button>
+</div>
+<div id="out"></div>
+<template id="t"><div class="c"><div class="card">
+  <div class="hd"><img src="logo_bw.png" alt=""><div class="w">zapai.com.bd<small>ORIGINAL PRODUCT</small></div><div class="t"><b>ওয়ারেন্টি কার্ড</b><span>WARRANTY</span></div></div>
+  <div class="bd">
+    <div class="f">পণ্য:<i data-k="p"></i></div>
+    <div class="mo"><div class="n" data-k="m"></div><div class="l">মাস<small>WARRANTY</small></div></div>
+    <div class="f">কেনার তারিখ:<i data-k="d"></i></div>
+    <div class="f full">মেয়াদ শেষ:<i data-k="e"></i></div>
+  </div>
+  <div class="ft">ওয়ারেন্টি পেতে এই স্টিকারটি অক্ষত রাখুন · তুলে ফেললে ওয়ারেন্টি বাতিল</div>
+</div></div></template>
+<script>
+const Q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i);
+const fmt = (dt) => String(dt.getDate()).padStart(2, "0") + "/" + String(dt.getMonth() + 1).padStart(2, "0") + "/" + dt.getFullYear();
+$("d").value = Q.get("d") || ""; $("m").value = Q.get("m") || ""; $("p").value = Q.get("p") || ""; $("n").value = Q.get("n") || 1;
+function draw() {
+  const n = Math.max(1, Math.min(250, +$("n").value || 1)), m = Math.max(0, Math.min(60, Math.round(+$("m").value || 0)));
+  let d = "", e = "";
+  if ($("d").value) {
+    const [y, mo, da] = $("d").value.split("-").map(Number), dt = new Date(y, mo - 1, da); d = fmt(dt);
+    if (m) { const end = new Date(y, mo - 1 + m, da); if (end.getDate() !== da) end.setDate(0); end.setDate(end.getDate() - 1); e = fmt(end); }
+  }
+  const v = { p: $("p").value.trim(), m: m ? String(m) : "", d, e };
+  const one = document.createElement("div"); one.innerHTML = $("t").innerHTML;
+  one.querySelectorAll("[data-k]").forEach(x => x.textContent = v[x.dataset.k]);
+  const label = `<div class="s">${one.innerHTML}${one.innerHTML}</div>`;
+  $("out").innerHTML = label.repeat(n);
+  document.title = "Zapai warranty sticker ×" + n * 2;
+}
+["d", "m", "p", "n"].forEach(i => $(i).oninput = draw);
+$("go").onclick = () => { draw(); Promise.all([document.fonts.ready, ...[...document.images].map(i => i.complete ? 1 : new Promise(r => i.onload = i.onerror = r))]).then(() => setTimeout(print, 200)); };
+draw();
+</script>
+</body></html>
