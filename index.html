@@ -1145,17 +1145,14 @@ async function viewLots(main) {
   const brands = isSuper() || (isAdmin() && S.me.brand === "Zapai") ? ["Zapai", "Kido"] : [];
   main.innerHTML = `
   <div class="stats">
-    <div class="stat"><span class="si t1">📦</span><div><div class="sv">${lots.length}</div><div class="sl">মোট লট</div></div></div>
-    <div class="stat"><span class="si t2">👕</span><div><div class="sv">${sum(lots).toLocaleString("en-IN")}</div><div class="sl">মোট পিস</div></div></div>
-    <div class="stat"><span class="si t3">🧾</span><div><div class="sv">${by("ordered")}</div><div class="sl">অর্ডার হয়েছে</div></div></div>
-    <div class="stat"><span class="si t4">🚚</span><div><div class="sv">${by("shipped")}</div><div class="sl">পথে আছে</div></div></div>
-    <div class="stat"><span class="si t5">✅</span><div><div class="sv">${by("arrived")}</div><div class="sl">পৌঁছেছে</div></div></div>
-    ${isAdmin() ? `<div class="stat"><span class="si t3">¥</span><div><div class="sv" id="rmbv">${yuan(rmbT(lots.filter(l => !l.locked)))}</div><div class="sl" id="rmbl">চলমান লটে মোট অর্ডার</div></div></div>` : ""}
+    <div class="stat"><span class="si t1">📦</span><div><div class="sv" id="stl">${lots.length}</div><div class="sl" data-tabl>লট</div></div></div>
+    <div class="stat"><span class="si t4">🗃️</span><div><div class="sv" id="stc">0</div><div class="sl" data-tabl>কার্টন</div></div></div>
+    <div class="stat"><span class="si t2">👕</span><div><div class="sv" id="stp">${sum(lots).toLocaleString("en-IN")}</div><div class="sl" data-tabl>পিস</div></div></div>
+    ${isAdmin() ? `<div class="stat"><span class="si t3">¥</span><div><div class="sv" id="rmbv">${yuan(rmbT(lots.filter(l => !l.locked)))}</div><div class="sl" data-tabl>মোট অর্ডার</div></div></div>` : ""}
   </div>
   ${brands.length ? `<div class="brandbar">${brands.map(b => { const L = lots.filter(l => l.brand === b); return `<div class="bcard ${b.toLowerCase()} ${S.lbrand === b ? "sel" : S.lbrand ? "dim" : ""}" data-br="${b}" role="button" title="শুধু ${b}-এর লট দেখুন (আবার চাপলে সব)"><div class="bn">${b}</div><div class="bx">${L.length} টি লট · ${sum(L).toLocaleString("en-IN")} পিস${rmbT(L) ? ` · ${yuan(rmbT(L))}` : ""}</div></div>`; }).join("")}</div>` : ""}
   <div class="stabs no-print">${[["active", "📋 চলমান সব"], ["coming", "🚚 আসছে"], ["work", "📥 মাল এসেছে, কাজ চলছে"], ["done", "✅ সম্পন্ন (লক)"]].map(([k, n]) =>
     `<button data-st="${k}" class="${(S.stage || "active") === k ? "on" : ""}">${n} <span class="cnt" data-cnt="${k}"></span>${isAdmin() ? `<span class="rmb" data-rmb="${k}"></span>` : ""}</button>`).join("")}</div>
-  <div class="stabsum no-print" id="stabsum"></div>
   <div class="toolbar no-print">
     <input id="search" placeholder="🔍 নাম / ট্র্যাকিং / পণ্য / সাপ্লায়ার / অর্ডার নং খুঁজুন">
     <select id="fsh"><option value="">✈️🚢 এয়ার + সী</option><option value="air">✈️ শুধু এয়ার</option><option value="sea">🚢 শুধু সী</option></select>
@@ -1181,8 +1178,13 @@ async function viewLots(main) {
     // বাছাই করা ঘরের হিসাব: কয়টা লট, কত কার্টন, কত পিস, কত ¥ (¥ শুধু অ্যাডমিন)
     const TABN = { active: "📋 চলমান সব", coming: "🚚 আসছে", work: "📥 মাল এসেছে, কাজ চলছে", done: "✅ সম্পন্ন (লক)" };
     const ctnSum = rows.reduce((a, l) => a + (+ctnOf(l, l.pl_lot_items) || 0), 0);
-    main.querySelector("#stabsum").innerHTML = `<span>${TABN[sg]}${b ? " · " + esc(b) : ""}</span><span><b>${rows.length}</b> লট</span><span><b>${ctnSum}</b> কার্টন</span><span><b>${sum(rows).toLocaleString("en-IN")}</b> পিস</span>${isAdmin() ? `<span class="y"><b>${yuan(rmbT(rows))}</b> মোট অর্ডার</span>` : ""}`;
-    const rv = main.querySelector("#rmbv"); if (rv) { rv.textContent = yuan(rmbT(rows)); main.querySelector("#rmbl").textContent = TABN[sg].replace(/^\S+ /, "") + " — মোট অর্ডার"; }
+    // উপরের কার্ডগুলোও বাছাই করা ঘরের হিসাব দেখায় — লট, কার্টন, পিস, ¥ সব একই লটের
+    const tabName = TABN[sg].replace(/^\S+ /, "");
+    main.querySelector("#stl").textContent = rows.length;
+    main.querySelector("#stc").textContent = ctnSum;
+    main.querySelector("#stp").textContent = sum(rows).toLocaleString("en-IN");
+    const rv = main.querySelector("#rmbv"); if (rv) rv.textContent = yuan(rmbT(rows));
+    main.querySelectorAll("[data-tabl]").forEach(x => { if (!x.dataset.base) x.dataset.base = x.textContent; x.textContent = x.dataset.base + " · " + tabName; });
     const box = main.querySelector("#list");
     box.style.display = rows.length ? "" : "block";
     box.innerHTML = rows.length ? rows.map(l => `<div class="card lot ${l.brand.toLowerCase()}" data-id="${l.id}">
