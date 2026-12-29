@@ -1287,7 +1287,7 @@ async function viewAttendance(main, stGiven) {
     // সার্ভারের উত্তরের জন্য পাতা আটকে থাকবে না: আগের জানা অবস্থা (৫ মিনিট পর্যন্ত) দেখিয়ে পেছনে নতুনটা আনা হয়
     Promise.resolve(stGiven || (S.attSt && Date.now() - S.attSt.t < 300000 ? S.attSt.v : { loading: true })),
     q(sb.from("pl_att_days").select("*").gte("day", mFrom).lte("day", mTo)),
-    sup ? q(sb.from("pl_profiles").select("id,full_name,employee_id,role,brand,active").eq("active", true).order("full_name")) : Promise.resolve([S.me]),
+    sup ? q(sb.rpc("pl_staff_list")) : Promise.resolve([S.me]),
     sup ? q(sb.from("pl_att_devices").select("user_id,created_at")) : none,
     superU ? q(sb.from("pl_att_networks").select("*").order("created_at")) : none,
     superU ? q(sb.from("pl_att_unknown").select("*").order("last_seen", { ascending: false }).limit(10)) : none,
@@ -1413,7 +1413,7 @@ async function viewAttendance(main, stGiven) {
   </div>
   ${sup ? `
   <div class="card">
-    <div class="asec"><h2>📋 আজকের বোর্ড</h2>
+    <div class="asec"><h2>📋 আজকের বোর্ড</h2>${superU ? "" : `<span class="ro-chip">👁️ শুধু দেখা</span>`}
       <div class="acount"><span style="background:#d1fae5;color:#047857">✅ সময়মতো ${BNd(cnt(x => x.e.st === "ok"))}</span><span style="background:#fef3c7;color:#b45309">⏰ দেরি ${BNd(cnt(x => x.e.st === "late"))}</span><span style="background:#fee2e2;color:#b91c1c">❌ আসেনি ${BNd(cnt(x => x.e.st === "absent"))}</span><span style="background:#f1f5f9;color:#64748b">🕘 বাকি ${BNd(cnt(x => x.e.st === "wait"))}</span></div></div>
     <div class="agrid">
     ${todayRows.map(({ p, r, e, dv }) => `<div class="acard ${e.st}">
@@ -1640,11 +1640,11 @@ function wkToast(msg) {
   setTimeout(() => { t.style.opacity = "0"; setTimeout(() => t.remove(), 300); }, 2200);
 }
 async function viewWork(main) {
-  const adm = isAdmin(), today = attDay();
+  const adm = isAdmin(), sadm = isSuper(), today = attDay();   // অ্যাডমিন: সবার কাজ দেখে; বদলায় শুধু সুপার অ্যাডমিন
   S.wkDay = S.wkDay || today; S.wkMonth = S.wkMonth || today.slice(0, 7);
   const [cfg, hols] = await Promise.all([q(sb.from("pl_att_config").select("*").eq("id", 1).single()), q(sb.from("pl_att_holidays").select("*"))]);
   const H = Object.fromEntries(hols.map(h => [h.day, h.note || " "]));
-  const people = adm ? await q(sb.from("pl_profiles").select("id,full_name,employee_id,role,brand,active").eq("active", true).order("full_name")) : [S.me];
+  const people = adm ? await q(sb.rpc("pl_staff_list")) : [S.me];
   if (!S.wkWho || !people.some(p => p.id === S.wkWho)) { S.wkWho = adm ? (people.find(p => p.id !== S.me.id) || people[0]).id : S.me.id; S.wkAuto = true; }
   let who = adm ? S.wkWho : S.me.id;
   const nm = (p) => p ? (p.full_name || p.employee_id) : "";
@@ -1713,7 +1713,7 @@ async function viewWork(main) {
   };
   // কাজ জমা দিতে পারে শুধু নিজে, আজকের দিনে — অ্যাডমিন অন্যের পাতা শুধু দেখবে
   const canEdit = who === S.me.id && S.wkDay === today;
-  const myItems = items.filter(i => i.user_id === who && (i.active || adm)).sort((a, b) => a.position - b.position);
+  const myItems = items.filter(i => i.user_id === who && (i.active || sadm)).sort((a, b) => a.position - b.position);
   const dayOff = !workDay(S.wkDay);
   const BN = (n) => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
   const tkf = (v) => "৳" + Math.round(v).toLocaleString("en-IN");
@@ -1852,14 +1852,14 @@ async function viewWork(main) {
   <div class="wkhero">
     <div style="position:relative;z-index:1;flex:1;min-width:220px">
       <h2>${adm ? esc(nm(whoP)) + "-এর কাজ" : "আজকের কাজ"}</h2>
-      <div class="sub">${dLabel}${adm ? "" : " · " + esc(nm(S.me))}</div>
+      <div class="sub">${dLabel}${adm ? (sadm ? "" : " · 👁️ শুধু দেখা — বদলাতে পারেন শুধু সুপার অ্যাডমিন") : " · " + esc(nm(S.me))}</div>
       <div class="chips"><span class="chip">🏆 এই মাসে ${monthTotal(who) == null ? "—" : BN(monthTotal(who)) + " নম্বর"}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
       ${adm ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><select id="wkwho" style="width:auto;min-width:160px">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select><input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto"></div>` : `<input type="date" id="wkd" value="${S.wkDay}" style="display:none">`}
     </div>
     <div class="wkring" id="wkring"><div><b id="wkringv">০%</b><small>আজ</small></div></div>
   </div>
-  <div class="wkgrid" id="wklist">${myItems.length ? "" : `<div class="card empty" style="grid-column:1/-1"><div class="ei">🗒️</div>${adm ? "এখনো কোনো কাজের ঘর নেই — নিচে \"কাজের ঘর সাজান\" থেকে যোগ করুন।" : "অ্যাডমিন এখনো আপনার কাজের ঘর বসাননি।"}</div>`}</div>
-  ${adm ? `<details class="card wked" id="wked" style="margin-top:16px" ${S.wkEditOpen || !myItems.length ? "open" : ""}>
+  <div class="wkgrid" id="wklist">${myItems.length ? "" : `<div class="card empty" style="grid-column:1/-1"><div class="ei">🗒️</div>${adm ? (sadm ? "এখনো কোনো কাজের ঘর নেই — নিচে \"কাজের ঘর সাজান\" থেকে যোগ করুন।" : "এর এখনো কোনো কাজের ঘর নেই।") : "অ্যাডমিন এখনো আপনার কাজের ঘর বসাননি।"}</div>`}</div>
+  ${sadm ? `<details class="card wked" id="wked" style="margin-top:16px" ${S.wkEditOpen || !myItems.length ? "open" : ""}>
     <summary><span style="font-size:17px;font-weight:700">⚙️ কাজের ঘর সাজান — ${esc(nm(whoP))}</span><span class="mute" style="font-size:13px;margin-left:10px">${myItems.length ? `${myItems.filter(i => i.active).length}টা ঘর · কাজ ৮০% + হাজিরা ২০% = মোট ১০০` : "কোনো ঘর নেই"}</span><span class="wkedbtn"></span></summary>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><span class="sp"></span>
       <button class="btn ghost sm" data-tpl="social">+ সোশ্যাল মিডিয়ার ঘর</button><button class="btn ghost sm" data-tpl="orders">+ অর্ডারের ঘর</button><button class="btn ghost sm" id="wkauto" title="নম্বর নিজে থেকে ভাগ করে দেয়">⚖️ নম্বর অটো ভাগ</button><button class="btn sm" id="wkadd">+ নতুন ঘর</button></div>
@@ -1957,7 +1957,7 @@ async function viewWork(main) {
         me && me.val > me.tgt ? `বাড়তি ${tkf(me.val - me.tgt)} — আগের ঘাটতিতে গেছে` : "", `এই মাসে ${tkf(mV)} / ${tkf(mT)}`, `দল: ${mates.join(", ")}${by ? " · শেষ লিখেছেন " + by : ""}`].filter(Boolean);
       body.innerHTML = `${adm ? `<div class="info" style="margin-bottom:10px">${info.join(" · ")}</div>` : ""}
         ${canTeam ? `<div class="wkmoney"><div class="in"><span>৳</span><input type="number" min="0" inputmode="numeric" data-tv value="${r?.value ?? ""}" placeholder="০"></div><button data-ts>সেভ</button></div>` : (adm && who !== S.me.id ? "" : `<div class="info">👑 এই অঙ্কটা ${esc(leadNm || "দলের প্রধান")} লিখবে — আপনি শুধু দেখবেন। লক্ষ্য পূরণ হলে আপনিও পুরো নম্বর পাবেন।</div>`)}
-        ${adm ? `<div class="wkmoney" style="margin-top:8px"><div class="in" style="background:#fff7;padding:0 10px"><span style="font-size:12px;white-space:nowrap">লক্ষ্য ৳</span><input type="number" min="0" data-tt value="${tg}" style="font-size:15px"></div><button data-tts style="background:#c2410c;padding:0 12px;white-space:nowrap">লক্ষ্য সেভ</button></div>` : ""}`;
+        ${sadm ? `<div class="wkmoney" style="margin-top:8px"><div class="in" style="background:#fff7;padding:0 10px"><span style="font-size:12px;white-space:nowrap">লক্ষ্য ৳</span><input type="number" min="0" data-tt value="${tg}" style="font-size:15px"></div><button data-tts style="background:#c2410c;padding:0 12px;white-space:nowrap">লক্ষ্য সেভ</button></div>` : ""}`;
       const up = async (patch) => {
         const row = { team: it.team, day: S.wkDay, value: r?.value ?? null, target: r?.target ?? null, ...patch, updated_at: new Date().toISOString() };
         await q(sb.from("pl_work_team").upsert(row));
@@ -2032,6 +2032,7 @@ async function viewWork(main) {
   main.querySelector("#wkm").onchange = (e) => { S.wkMonth = e.target.value || today.slice(0, 7); viewWork(main); };
   main.querySelector("#wkwho").onchange = (e) => { S.wkWho = e.target.value; S.wkAuto = false; viewWork(main); };
   main.querySelectorAll("[data-pick]").forEach(tr => tr.onclick = () => { S.wkWho = tr.dataset.pick; viewWork(main); });
+  if (!sadm) return;
   // ---- কাজের ঘর সাজানো ----
   const nextPos = () => myItems.reduce((a, i) => Math.max(a, i.position), 0) + 1;
   main.querySelector("#wkadd").onclick = async () => { await q(sb.from("pl_work_items").insert({ user_id: who, title: "নতুন কাজ", kind: "count", target: 1, points: 10, period: "day", position: nextPos() })); viewWork(main); };
