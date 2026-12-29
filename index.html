@@ -1225,43 +1225,54 @@ const hm2min = (t) => { const [h, m] = String(t || "0:0").split(":").map(Number)
 const minTxt = (m) => m >= 60 ? `${Math.floor(m / 60)} ঘ ${m % 60 ? (m % 60) + " মি" : ""}`.trim() : `${m} মি`;
 let _swa = null;
 const swa = async () => _swa || (_swa = await import("https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@13/+esm"));
-function attEval(row, cfg, dayStr, holidays) {
+// জনপ্রতি লাঞ্চ: অ্যাডমিন যার যে সময় দেন (না দিলে অফিসের সময়), সবসময় অফিসের লাঞ্চের সমান লম্বা
+function attCfgFor(cfg, person) {
+  if (!person?.lunch_start) return cfg;
+  const len = hm2min(cfg.lunch_end) - hm2min(cfg.lunch_start), st = hm2min(person.lunch_start), en = st + len;
+  return { ...cfg, lunch_start: person.lunch_start.slice(0, 5), lunch_end: String(Math.floor(en / 60)).padStart(2, "0") + ":" + String(en % 60).padStart(2, "0") };
+}
+function attEval(row, cfg, dayStr, holidays, lv) {
   const dow = new Date(dayStr + "T12:00:00").getDay();
   if (cfg.start_day && dayStr < cfg.start_day && !(row && row.in_at)) return { st: "pre", txt: "—" };
   if (holidays[dayStr]) return { st: "holiday", txt: "🎉 ছুটি" + (holidays[dayStr] ? " — " + holidays[dayStr] : "") };
   if ((cfg.weekly_off || []).includes(dow)) return { st: "off", txt: "সাপ্তাহিক ছুটি" };
+  const start = hm2min(cfg.start_time), g = cfg.grace_min;
+  const leaveM = lv?.from_time ? hm2min(lv.from_time) : null;
+  const lvTxt = lv ? (lv.from_time ? `🌴 ${lv.from_time.slice(0, 5)} থেকে ছুটি` : "🌴 ছুটি") + (lv.note ? " — " + lv.note : "") : "";
+  if (lv && (!lv.from_time || (!(row && row.in_at) && leaveM <= start + g))) return { st: "leave", txt: lvTxt };
+  const today = attDay(), nowM = dayStr === today ? attMin(new Date().toISOString()) : 24 * 60;
   if (!row || !row.in_at) {
-    const today = attDay(), nowMin = attMin(new Date().toISOString());
-    if (dayStr > today || (dayStr === today && nowMin <= hm2min(cfg.start_time) + cfg.grace_min)) return { st: "wait", txt: "—" };
+    if (dayStr > today || (dayStr === today && nowM <= start + g)) return { st: "wait", txt: "—" };
     return { st: "absent", txt: "❌ আসেনি" };
   }
-  const start = hm2min(cfg.start_time), inM = attMin(row.in_at);
-  const mlate = inM > start + cfg.grace_min ? inM - start : 0;
-  const ls = hm2min(cfg.lunch_start), le = hm2min(cfg.lunch_end);
-  // লাঞ্চ: বের হওয়া আর ফেরা — লাঞ্চ শেষের পর grace মিনিটের বেশি দেরি, বা লাঞ্চের নির্ধারিত সময়ের চেয়ে বেশি বাইরে থাকা = লাঞ্চে দেরি
+  const inM = attMin(row.in_at), outM = row.out_at ? attMin(row.out_at) : null;
+  const mlate = inM > start + g ? inM - start : 0;
+  const ls = hm2min(cfg.lunch_start), le = hm2min(cfg.lunch_end), len = le - ls;
+  const lunchSkip = leaveM != null && leaveM <= le;   // লাঞ্চের মধ্যে/আগে থেকে ছুটি → লাঞ্চ থেকে ফেরার দরকার নেই
+  // লাঞ্চে যাওয়ার আঙুল না দিলে: লাঞ্চ শুরুর grace মিনিট পরকে যাওয়া ধরা হয়
+  let lo = row.lunch_out_at ? attMin(row.lunch_out_at) : null, auto = !!row.lunch_auto;
+  if (lo == null && inM < ls + g && !(outM != null && outM <= ls + g) && !lunchSkip && (row.lunch_in_at || nowM >= ls + g)) { lo = ls + g; auto = true; }
+  const li = row.lunch_in_at ? attMin(row.lunch_in_at) : null;
   let llate = 0, lunchOpen = false;
-  if (row.lunch_out_at) {
-    const lo = attMin(row.lunch_out_at);
-    if (row.lunch_in_at) {
-      const li = attMin(row.lunch_in_at), over = Math.max(li - le, li - lo - (le - ls));
-      llate = over > cfg.grace_min ? over : 0;
-    } else {
-      lunchOpen = true;
-      const nowM = dayStr === attDay() ? attMin(new Date().toISOString()) : 24 * 60, over = Math.max(nowM - le, nowM - lo - (le - ls));
-      llate = over > cfg.grace_min ? over : 0;
-    }
+  if (lo != null && !(lunchSkip && li == null)) {
+    let back = li;
+    if (back == null) { lunchOpen = true; back = Math.min(outM ?? nowM, nowM, leaveM ?? 24 * 60); }   // যতক্ষণ আঙুল দেয়নি ততক্ষণ দেরি চলতে থাকে
+    const over = Math.max(back - le, back - lo - len);
+    llate = over > g ? over : 0;
   }
   let work = 0;
-  if (row.out_at) {
-    const a = inM, b = attMin(row.out_at);
-    const brk = row.lunch_out_at && row.lunch_in_at ? Math.max(0, attMin(row.lunch_in_at) - attMin(row.lunch_out_at)) : Math.max(0, Math.min(b, le) - Math.max(a, ls));
-    work = Math.max(0, b - a - brk);
+  if (outM != null) {
+    const brk = lo != null && li != null ? Math.max(0, li - lo) : lo != null ? Math.max(0, outM - lo) : Math.max(0, Math.min(outM, le) - Math.max(inM, ls));
+    work = Math.max(0, outM - inM - brk);
   }
-  const early = row.out_at && attMin(row.out_at) < hm2min(cfg.end_time) ? hm2min(cfg.end_time) - attMin(row.out_at) : 0;
+  const early = outM != null && leaveM == null && outM < hm2min(cfg.end_time) ? hm2min(cfg.end_time) - outM : 0;
+  const forgot = !!row.forgot || (auto && (dayStr < today || li != null));
   const late = mlate + llate, parts = [];
   if (mlate) parts.push(`⏰ দেরি ${minTxt(mlate)}`);
-  if (llate) parts.push(`🍽️ লাঞ্চে দেরি ${minTxt(llate)}${lunchOpen ? " (এখনো ফেরেনি)" : ""}`);
-  return { st: late ? "late" : "ok", late, mlate, llate, lunchOpen, work, early, txt: parts.length ? parts.join(" · ") : "✅ সময়মতো" };
+  if (llate) parts.push(`🍽️ লাঞ্চে দেরি ${minTxt(llate)}${lunchOpen ? " (আঙুল দেয়নি)" : ""}`);
+  if (lvTxt) parts.push(lvTxt);
+  if (forgot) parts.push("⚠️ আঙুল দিতে ভুলেছে");
+  return { st: late ? "late" : "ok", late, mlate, llate, lunchOpen, lo, auto, forgot, work, early, txt: parts.length ? parts.join(" · ") : "✅ সময়মতো" };
 }
 async function viewAttendance(main, stGiven) {
   const sup = isAdmin(), superU = isSuper();
@@ -1270,7 +1281,7 @@ async function viewAttendance(main, stGiven) {
   const mFrom = S.attMonth + "-01", mEnd = new Date(+S.attMonth.slice(0, 4), +S.attMonth.slice(5, 7), 0).getDate(), mTo = S.attMonth + "-" + String(mEnd).padStart(2, "0");
   // সব একসাথে আনা — আগে একটার পর একটা আসত, তাই পাতা দেরিতে খুলত
   const none = Promise.resolve([]);
-  const [cfg, hols, st, days, people, devs, nets, unk] = await Promise.all([
+  const [cfg, hols, st, days, people, devs, nets, unk, pers, leaves] = await Promise.all([
     q(sb.from("pl_att_config").select("*").eq("id", 1).single()),
     q(sb.from("pl_att_holidays").select("*").order("day")),
     // সার্ভারের উত্তরের জন্য পাতা আটকে থাকবে না: আগের জানা অবস্থা (৫ মিনিট পর্যন্ত) দেখিয়ে পেছনে নতুনটা আনা হয়
@@ -1280,7 +1291,12 @@ async function viewAttendance(main, stGiven) {
     sup ? q(sb.from("pl_att_devices").select("user_id,created_at")) : none,
     superU ? q(sb.from("pl_att_networks").select("*").order("created_at")) : none,
     superU ? q(sb.from("pl_att_unknown").select("*").order("last_seen", { ascending: false }).limit(10)) : none,
+    q(sb.from("pl_att_person").select("*")),
+    q(sb.from("pl_att_leaves").select("*").gte("day", mFrom).lte("day", [mTo, today].sort().reverse()[0])),
   ]);
+  const cfgOf = (uid) => attCfgFor(cfg, pers.find(x => x.user_id === uid));
+  const lvOf = (uid, d) => leaves.find(x => x.user_id === uid && x.day === d);
+  const EV = (uid, d, r) => attEval(r === undefined ? rowOf(uid, d) : r, cfgOf(uid), d, H, lvOf(uid, d));
   const H = Object.fromEntries(hols.map(h => [h.day, h.note || " "]));
   if (!stGiven) fn("pl-attendance", { action: "status" }).catch(e => ({ err: e.message })).then(v => {
     S.attSt = { v, t: Date.now() };
@@ -1289,21 +1305,22 @@ async function viewAttendance(main, stGiven) {
   const nm = (p) => p.full_name || p.employee_id;
   const rowOf = (uid, d) => days.find(x => x.user_id === uid && x.day === d);
   const myRow = st.day || rowOf(S.me.id, today);
-  const E = attEval(myRow, cfg, today, H);
+  const E = EV(S.me.id, today, myRow), myCfg = cfgOf(S.me.id);
   const nextKind = !myRow?.in_at ? "আসা" : "যাওয়া";
   const monthDays = Array.from({ length: mEnd }, (_, i) => S.attMonth + "-" + String(i + 1).padStart(2, "0")).filter(d => d <= today);
   const summ = (uid) => {
-    let present = 0, late = 0, absent = 0, work = 0, lateMin = 0;
-    monthDays.forEach(d => { const e = attEval(rowOf(uid, d), cfg, d, H); if (e.st === "ok" || e.st === "late") { present++; work += e.work || 0; } if (e.st === "late") { late++; lateMin += e.late; } if (e.st === "absent") absent++; });
-    return { present, late, absent, work, lateMin };
+    let present = 0, late = 0, absent = 0, work = 0, lateMin = 0, forgot = 0, lunchLate = 0, leave = 0;
+    const lateDays = [], forgotDays = [];
+    monthDays.forEach(d => { const e = EV(uid, d); if (e.st === "ok" || e.st === "late") { present++; work += e.work || 0; } if (e.st === "late") { late++; lateMin += e.late; lateDays.push(+d.slice(8)); if (e.llate) lunchLate++; } if (e.st === "absent") absent++; if (e.st === "leave") leave++; if (e.forgot) { forgot++; forgotDays.push(+d.slice(8)); } });
+    return { present, late, absent, work, lateMin, forgot, lunchLate, leave, lateDays, forgotDays };
   };
   const hr = +attT(new Date().toISOString()).slice(0, 2);
   const greet = hr < 12 ? "শুভ সকাল" : hr < 17 ? "শুভ দুপুর" : "শুভ সন্ধ্যা";
   const BNd = (n) => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
   const mySum = summ(S.me.id);
-  const todayRows = people.map(p => ({ p, r: rowOf(p.id, today), e: attEval(rowOf(p.id, today), cfg, today, H), dv: devs.find(d => d.user_id === p.id) }));
+  const todayRows = people.map(p => ({ p, r: rowOf(p.id, today), e: EV(p.id, today), dv: devs.find(d => d.user_id === p.id) }));
   const cnt = (f) => todayRows.filter(f).length;
-  const STC = { ok: ["সময়মতো", "#d1fae5", "#047857"], late: ["দেরি", "#fef3c7", "#b45309"], absent: ["আসেনি", "#fee2e2", "#b91c1c"], wait: ["এখনো আসেনি", "#f1f5f9", "#64748b"], holiday: ["ছুটি", "#e0e7ff", "#4338ca"], off: ["সাপ্তাহিক ছুটি", "#e0e7ff", "#4338ca"], pre: ["—", "#f1f5f9", "#64748b"] };
+  const STC = { ok: ["সময়মতো", "#d1fae5", "#047857"], late: ["দেরি", "#fef3c7", "#b45309"], absent: ["আসেনি", "#fee2e2", "#b91c1c"], wait: ["এখনো আসেনি", "#f1f5f9", "#64748b"], holiday: ["ছুটি", "#e0e7ff", "#4338ca"], leave: ["🌴 ছুটি", "#dcfce7", "#15803d"], off: ["সাপ্তাহিক ছুটি", "#e0e7ff", "#4338ca"], pre: ["—", "#f1f5f9", "#64748b"] };
   const pill = (e) => { const [t, bg, c] = STC[e.st] || ["—", "#f1f5f9", "#64748b"]; return `<span class="apill" style="background:${bg};color:${c}">${e.st === "late" ? (e.mlate && e.llate ? "⏰ দেরি " + minTxt(e.late) : e.llate ? "🍽️ লাঞ্চে দেরি " + minTxt(e.llate) : "⏰ দেরি " + minTxt(e.mlate)) : t}</span>`; };
   main.innerHTML = `
   <style>
@@ -1319,6 +1336,7 @@ async function viewAttendance(main, stGiven) {
     .abtn{width:150px;height:150px;border-radius:50%;border:0;cursor:pointer;background:#fff;color:#0f766e;font:800 16px/1.3 inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:0 0 0 10px rgba(255,255,255,.18),0 0 0 22px rgba(255,255,255,.08),0 14px 30px rgba(0,0,0,.2);transition:transform .15s}
     .abtn:hover{transform:scale(1.04)} .abtn:active{transform:scale(.97)} .abtn:disabled{opacity:.7;cursor:wait;transform:none}
     .abtn .fp{font-size:46px;line-height:1}
+    .awarn{background:#fff7ed;border:1px solid #fed7aa;border-left:5px solid #f97316;border-radius:16px;padding:12px 16px;margin-bottom:14px;font-size:14px;line-height:1.7;color:#7c2d12}
     .abtn.out{color:#c2410c} .abtn.reg{color:#7c3aed} .abtn.lunch{color:#2563eb;font-size:15px}
     .aalt{margin-top:10px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:7px 14px;font:700 13px inherit;cursor:pointer} .aalt:hover{background:rgba(255,255,255,.3)} .abtn.done{color:#047857;font-size:14px}
     .ahero .hint{font-size:12px;opacity:.85;max-width:220px;text-align:center}
@@ -1332,7 +1350,7 @@ async function viewAttendance(main, stGiven) {
     .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
     .acard{border:1px solid #eef2f7;border-radius:16px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:10px;transition:.15s;border-left:5px solid #cbd5e1}
     .acard:hover{box-shadow:0 10px 26px -16px rgba(15,23,42,.35);border-color:#cbd5e1}
-    .acard.ok{border-left-color:#10b981} .acard.late{border-left-color:#f59e0b} .acard.absent{border-left-color:#ef4444} .acard.holiday,.acard.off{border-left-color:#818cf8}
+    .acard.ok{border-left-color:#10b981} .acard.late{border-left-color:#f59e0b} .acard.absent{border-left-color:#ef4444} .acard.holiday,.acard.off{border-left-color:#818cf8} .acard.leave{border-left-color:#22c55e}
     .acard .top{display:flex;align-items:center;gap:10px}
     .acard .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#0f766e;color:#fff;font-weight:800;flex:none}
     .acard .nm{font-weight:700} .acard .of{font-size:12px;color:#64748b}
@@ -1368,22 +1386,27 @@ async function viewAttendance(main, stGiven) {
     <div class="r">
       ${st.loading ? `<button class="abtn" disabled><span class="fp">⏳</span>একটু অপেক্ষা</button>`
         : st.hasDevice ? (() => {
-          const nowM = attMin(new Date().toISOString()), ls = hm2min(cfg.lunch_start), le = hm2min(cfg.lunch_end);
+          const nowM = attMin(new Date().toISOString()), ls = hm2min(myCfg.lunch_start), le = hm2min(myCfg.lunch_end), g = cfg.grace_min;
+          const T5 = (m) => BNd(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
           const B = (kind, cls, icon, label, hint, small = "") => `<button class="abtn ${cls}" id="punch" data-kind="${kind}"><span class="fp">${icon}</span>${label}${small}</button><div class="hint">${hint}</div>`;
           const alt = (kind, label) => `<button class="aalt" data-kind="${kind}">${label}</button>`;
           if (!myRow?.in_at) return B("in", "", "👆", "আসার হাজিরা", "চাপলে ফোন আঙুল চাইবে");
           if (myRow.out_at) return B("out", "done", "✅", "আজকের হাজিরা শেষ", "দেরিতে বের হলে আবার চাপুন — যাওয়ার সময় বদলে যাবে", `<small style="font-weight:600;font-size:12px;opacity:.8">যাওয়া ${BNd(attT(myRow.out_at))}</small>`);
-          if (myRow.lunch_out_at && !myRow.lunch_in_at) return B("lunch_in", "lunch", "🍽️", "লাঞ্চ থেকে ফিরলাম", `${BNd(attT(myRow.lunch_out_at))}-এ বের হয়েছেন · ${BNd(cfg.lunch_end.slice(0, 5))}-এর মধ্যে ফিরুন`);
-          if (!myRow.lunch_out_at && nowM >= ls - 60 && nowM < le) return B("lunch_out", "lunch", "🍽️", "লাঞ্চে যাচ্ছি", `লাঞ্চ ${BNd(cfg.lunch_start.slice(0, 5))}–${BNd(cfg.lunch_end.slice(0, 5))} · ফিরে এসে আবার চাপবেন`) + alt("out", "🏁 আজ চলে যাচ্ছি");
-          return B("out", "out", "👆", "যাওয়ার হাজিরা", "অফিস থেকে বের হওয়ার সময় চাপুন") + (!myRow.lunch_out_at && nowM < hm2min(cfg.end_time) ? alt("lunch_out", "🍽️ লাঞ্চে যাচ্ছি") : "");
+          if (E.lunchOpen) return B("lunch_in", "lunch", "🍽️", "লাঞ্চ থেকে ফিরলাম", `${E.auto ? "লাঞ্চে যাওয়ার আঙুল দেননি — " + T5(E.lo) + " ধরা হয়েছে" : T5(E.lo) + "-এ বের হয়েছেন"} · ${T5(le)}-এর মধ্যে ফিরুন${E.llate ? " · দেরি চলছে!" : ""}`);
+          if (!myRow.lunch_out_at && !myRow.lunch_in_at && nowM >= ls - 60 && nowM < ls + g) return B("lunch_out", "lunch", "🍽️", "লাঞ্চে যাচ্ছি", `আপনার লাঞ্চ ${T5(ls)}–${T5(le)} · ফিরে এসে আবার চাপবেন`) + alt("out", "🏁 আজ চলে যাচ্ছি");
+          return B("out", "out", "👆", "যাওয়ার হাজিরা", "অফিস থেকে বের হওয়ার সময় চাপুন") + (!myRow.lunch_out_at && !myRow.lunch_in_at && nowM < ls ? alt("lunch_out", "🍽️ লাঞ্চে যাচ্ছি") : "");
         })()
         : `<button class="abtn reg" id="reg"><span class="fp">📱</span>ফোন রেজিস্টার</button><div class="hint">একবারই, নিজের ফোন থেকে। ফোন বদলালে অ্যাডমিনকে বলুন।</div>`}
     </div>
   </div>
+  ${mySum.late || mySum.forgot ? `<div class="awarn"><b>⚠️ সতর্কতা — এই মাসে</b>
+    ${mySum.late ? `<div>⏰ আপনি <b>${BNd(mySum.late)} দিন</b> দেরি করেছেন${mySum.lunchLate ? ` (এর মধ্যে লাঞ্চে ${BNd(mySum.lunchLate)} দিন)` : ""} — মোট <b>${minTxt(mySum.lateMin)}</b> · তারিখ: ${BNd(mySum.lateDays.join(", "))}</div>` : ""}
+    ${mySum.forgot ? `<div>👆 আপনি <b>${BNd(mySum.forgot)} বার</b> আঙুল দিতে ভুলে গেছেন · তারিখ: ${BNd(mySum.forgotDays.join(", "))}</div>` : ""}
+    <div class="mute" style="font-size:12px;margin-top:4px">দেরি আর ভুল মাসের নম্বর কমায়। সময়মতো আঙুল দিন।</div></div>` : ""}
   <div class="atiles">
     <div class="atile"><span>আজ আসা</span><b>${myRow?.in_at ? BNd(attT(myRow.in_at)) : "—"}</b></div>
     <div class="atile"><span>আজ যাওয়া</span><b>${myRow?.out_at ? BNd(attT(myRow.out_at)) : "—"}</b></div>
-    <div class="atile"><span>আজ লাঞ্চ</span><b style="font-size:17px;color:${E.llate ? "#b45309" : "inherit"}">${myRow?.lunch_out_at ? BNd(attT(myRow.lunch_out_at)) + "–" + (myRow.lunch_in_at ? BNd(attT(myRow.lunch_in_at)) : "…") : "—"}</b></div>
+    <div class="atile"><span>আজ লাঞ্চ <small style="opacity:.7">(${BNd(myCfg.lunch_start.slice(0, 5))}–${BNd(myCfg.lunch_end.slice(0, 5))})</small></span><b style="font-size:17px;color:${E.llate ? "#b45309" : "inherit"}">${E.lo != null ? BNd(String(Math.floor(E.lo / 60)).padStart(2, "0") + ":" + String(E.lo % 60).padStart(2, "0")) + (E.auto ? "*" : "") + "–" + (myRow?.lunch_in_at ? BNd(attT(myRow.lunch_in_at)) : "…") : "—"}</b></div>
     <div class="atile"><span>এই মাসে উপস্থিত</span><b>${BNd(mySum.present)} দিন</b></div>
     <div class="atile"><span>এই মাসে দেরি</span><b style="color:${mySum.late ? "#b45309" : "inherit"}">${BNd(mySum.late)} দিন</b></div>
     <div class="atile"><span>অফিসের সময়</span><b style="font-size:17px">${BNd(cfg.start_time.slice(0, 5))}–${BNd(cfg.end_time.slice(0, 5))}</b></div>
@@ -1395,8 +1418,8 @@ async function viewAttendance(main, stGiven) {
     <div class="agrid">
     ${todayRows.map(({ p, r, e, dv }) => `<div class="acard ${e.st}">
       <div class="top"><span class="av">${esc(nm(p).trim().charAt(0).toUpperCase())}</span><div style="min-width:0;flex:1"><div class="nm">${esc(nm(p))}</div><div class="of">${r?.net_label ? "📶 " + esc(r.net_label) : "&nbsp;"}${r?.manual ? " · হাতে" : ""}</div></div>${pill(e)}</div>
-      <div class="tm"><div>আসা<b>${r?.in_at ? BNd(attT(r.in_at)) : "—"}</b></div><div>লাঞ্চ<b style="${e.llate ? "color:#b45309" : ""}">${r?.lunch_out_at ? BNd(attT(r.lunch_out_at)) + "–" + (r.lunch_in_at ? BNd(attT(r.lunch_in_at)) : "…") : "—"}</b></div><div>যাওয়া<b>${r?.out_at ? BNd(attT(r.out_at)) : "—"}</b></div>${e.work ? `<div>কাজ<b>${minTxt(e.work)}</b></div>` : ""}</div>
-      <div class="ft">${dv ? "📱 ফোন রেজিস্টার করা" : "⚠️ ফোন রেজিস্টার হয়নি"}${superU ? `${dv ? `<button data-rst="${p.id}" title="নতুন ফোন রেজিস্টার করতে দিন">রিসেট</button>` : `<span style="margin-left:auto"></span>`}<button data-man="${p.id}">✏️ হাতে</button>` : ""}</div>
+      <div class="tm"><div>আসা<b>${r?.in_at ? BNd(attT(r.in_at)) : "—"}</b></div><div>লাঞ্চ <span style="opacity:.6">${BNd(cfgOf(p.id).lunch_start.slice(0, 5))}</span><b style="${e.llate ? "color:#b45309" : ""}">${e.lo != null ? BNd(String(Math.floor(e.lo / 60)).padStart(2, "0") + ":" + String(e.lo % 60).padStart(2, "0")) + (e.auto ? "*" : "") + "–" + (r?.lunch_in_at ? BNd(attT(r.lunch_in_at)) : "…") : "—"}</b></div><div>যাওয়া<b>${r?.out_at ? BNd(attT(r.out_at)) : "—"}</b></div>${e.work ? `<div>কাজ<b>${minTxt(e.work)}</b></div>` : ""}</div>
+      <div class="ft">${dv ? "📱 ফোন রেজিস্টার করা" : "⚠️ ফোন রেজিস্টার হয়নি"}${superU ? `${dv ? `<button data-rst="${p.id}" title="নতুন ফোন রেজিস্টার করতে দিন">রিসেট</button>` : `<span style="margin-left:auto"></span>`}<button data-lv="${p.id}">🌴 ছুটি</button><button data-man="${p.id}">✏️ হাতে</button>` : ""}</div>
     </div>`).join("")}
     </div>
     <div id="manbox"></div>
@@ -1408,7 +1431,8 @@ async function viewAttendance(main, stGiven) {
         <td><span class="av">${esc(nm(p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(p))}</b></td>
         <td><small>উপস্থিত</small><span class="mb"><i style="width:${pc}%"></i></span>${BNd(s2.present)} দিন</td>
         <td><small>দেরি</small><span style="color:${s2.late ? "#b45309" : "inherit"};font-weight:700">${BNd(s2.late)} দিন</span>${s2.lateMin ? ` <span class="mute" style="font-size:12px">(${minTxt(s2.lateMin)})</span>` : ""}</td>
-        <td><small>আসেনি</small><span style="color:${s2.absent ? "#b91c1c" : "inherit"};font-weight:700">${BNd(s2.absent)} দিন</span></td>
+        <td><small>আসেনি</small><span style="color:${s2.absent ? "#b91c1c" : "inherit"};font-weight:700">${BNd(s2.absent)} দিন</span>${s2.leave ? ` <span class="mute" style="font-size:12px">· ছুটি ${BNd(s2.leave)}</span>` : ""}</td>
+        <td><small>আঙুল ভুলেছে</small><span style="color:${s2.forgot ? "#c2410c" : "inherit"};font-weight:700">${BNd(s2.forgot)} বার</span></td>
         <td><small>মোট কাজ</small><b>${minTxt(s2.work)}</b></td></tr>`; }).join("")}
       </tbody></table></div><p class="mute" style="font-size:12.5px;margin:4px 0 0">নামের উপর চাপলে ওই জনের প্রতিদিনের হিসাব নিচে আসবে।</p>` : ""}
     <div id="daylist"></div>
@@ -1426,6 +1450,9 @@ async function viewAttendance(main, stGiven) {
     <p class="mute" style="margin:0 0 10px;font-size:13px">শুক্রবার এমনিতেই ছুটি। অন্য কোনো দিন অফিস ছুটি দিলে এখানে যোগ করুন — সেদিন কেউ "আসেনি" ধরা হবে না।</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><input type="date" id="hday" style="width:auto"><input id="hnote" placeholder="কারণ (যেমন: বিজয় দিবস)" style="max-width:240px"><button class="btn" id="addhol">➕ ছুটি যোগ</button></div>
     ${hols.filter(h => h.day >= today.slice(0, 4) + "-01-01").map(h => `<div class="anet"><span>🎉</span><b>${h.day}</b><span class="ip">${esc(h.note)}</span><button class="btn ghost sm" data-dhol="${h.day}">মুছুন</button></div>`).join("")}
+    <h3>🍽️ জনপ্রতি লাঞ্চের সময়</h3>
+    <p class="mute" style="margin:0 0 8px;font-size:13px">কেউ অন্য সময়ে লাঞ্চ নিতে চাইলে তার শুরু বসান — লাঞ্চ সবসময় ${minTxt(hm2min(cfg.lunch_end) - hm2min(cfg.lunch_start))}। খালি রাখলে অফিসের সময় (${BNd(cfg.lunch_start.slice(0, 5))})।</p>
+    <div class="attgrid">${people.map(p => { const pp = pers.find(x => x.user_id === p.id); return `<div><label>${esc(nm(p))}</label><input type="time" data-plunch="${p.id}" value="${pp ? pp.lunch_start.slice(0, 5) : ""}"></div>`; }).join("")}</div>
     <h3>⏰ অফিসের সময়</h3>
     <div class="attgrid">
       <div><label>শুরু</label><input type="time" id="c_start" value="${cfg.start_time.slice(0, 5)}"></div>
@@ -1444,7 +1471,7 @@ async function viewAttendance(main, stGiven) {
   const drawDays = (uid) => {
     const p = people.find(x => x.id === uid) || S.me;
     main.querySelector("#daylist").innerHTML = `${sup ? `<h3 style="margin:12px 0 6px;font-size:15px">${esc(nm(p))}</h3>` : ""}<div class="tw"><table class="atttab"><thead><tr><th>তারিখ</th><th>আসা</th><th>লাঞ্চ</th><th>যাওয়া</th><th>অবস্থা</th><th>কাজ</th></tr></thead><tbody>
-      ${monthDays.slice().reverse().map(d => { const r = rowOf(uid, d), e = attEval(r, cfg, d, H); return `<tr><td>${d.slice(8)} ${new Date(d + "T12:00:00").toLocaleDateString(LOC(), { weekday: "short" })}</td><td>${attT(r?.in_at)}</td><td>${r?.lunch_out_at ? attT(r.lunch_out_at) + "–" + (r.lunch_in_at ? attT(r.lunch_in_at) : "…") : ""}</td><td>${attT(r?.out_at)}</td><td class="${e.st}">${e.txt}${r?.manual ? ` <span class="mute">(হাতে${r.note ? ": " + esc(r.note) : ""})</span>` : ""}${e.early ? ` <span class="late">· আগে গেছে ${minTxt(e.early)}</span>` : ""}</td><td>${e.work ? minTxt(e.work) : ""}</td></tr>`; }).join("")}
+      ${monthDays.slice().reverse().map(d => { const r = rowOf(uid, d), e = EV(uid, d); return `<tr><td>${d.slice(8)} ${new Date(d + "T12:00:00").toLocaleDateString(LOC(), { weekday: "short" })}</td><td>${attT(r?.in_at)}</td><td>${r?.lunch_out_at ? attT(r.lunch_out_at) + "–" + (r.lunch_in_at ? attT(r.lunch_in_at) : "…") : ""}</td><td>${attT(r?.out_at)}</td><td class="${e.st}">${e.txt}${r?.manual ? ` <span class="mute">(হাতে${r.note ? ": " + esc(r.note) : ""})</span>` : ""}${e.early ? ` <span class="late">· আগে গেছে ${minTxt(e.early)}</span>` : ""}</td><td>${e.work ? minTxt(e.work) : ""}</td></tr>`; }).join("")}
     </tbody></table></div>`;
   };
   if (!sup) drawDays(S.me.id);
@@ -1465,7 +1492,7 @@ async function viewAttendance(main, stGiven) {
   };
   main.querySelectorAll("#punch,.aalt").forEach(pb => pb.onclick = async () => {
     const kind = pb.dataset.kind;
-    if (kind === "out" && myRow?.lunch_out_at && !myRow?.lunch_in_at) return notify("আগে 'লাঞ্চ থেকে ফিরলাম' চাপুন");
+    if (kind === "out" && E.lunchOpen) return notify("আগে 'লাঞ্চ থেকে ফিরলাম' চাপুন");
     pb.disabled = true;
     try {
       const { startAuthentication } = await swa();
@@ -1484,6 +1511,34 @@ async function viewAttendance(main, stGiven) {
     if (!await ask(`${nm(p)}-এর ফোন রিসেট করবেন? এরপর সে নতুন ফোন রেজিস্টার করতে পারবে।`)) return;
     S.attSt = null; try { await fn("pl-attendance", { action: "reset-device", user_id: p.id }); viewAttendance(main); } catch (e) { notify(e.message); }
   });
+  main.querySelectorAll("[data-plunch]").forEach(inp => inp.onchange = async () => {
+    try {
+      if (inp.value) await q(sb.from("pl_att_person").upsert({ user_id: inp.dataset.plunch, lunch_start: inp.value, updated_at: new Date().toISOString() }));
+      else await q(sb.from("pl_att_person").delete().eq("user_id", inp.dataset.plunch));
+      S.attSetOpen = true; viewAttendance(main);
+    } catch (e) { notify(e.message); }
+  });
+  main.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => {
+    const p = people.find(x => x.id === b.dataset.lv), pc = cfgOf(p.id);
+    main.querySelector("#manbox").innerHTML = `<div class="warnbox" style="margin-top:12px;background:#f0fdf4;border-color:#86efac"><b>🌴 ${esc(nm(p))} — ছুটি</b>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px;align-items:flex-end">
+        <div><label>তারিখ</label><input type="date" id="l_d" value="${today}" style="width:auto"></div>
+        <div><label>কেমন ছুটি</label><select id="l_k" style="width:auto"><option value="full">সারা দিন</option><option value="lunch">লাঞ্চের পর থেকে (${BNd(pc.lunch_start.slice(0, 5))})</option><option value="time">নির্দিষ্ট সময় থেকে</option></select></div>
+        <div id="l_tw" style="display:none"><label>যে সময় থেকে</label><input type="time" id="l_t" style="width:auto"></div>
+        <div><label>কারণ</label><input id="l_n" placeholder="যেমন: অসুস্থ" style="width:180px"></div>
+        <button class="btn" id="l_save">সেভ</button><button class="btn ghost" id="l_del">ছুটি বাতিল</button></div>
+      <div class="mute" style="font-size:12.5px;margin-top:6px">ছুটির সময়ের পর আর আঙুল দিতে হবে না; দেরি/আগে যাওয়া গোনা হবে না।</div></div>`;
+    const k = main.querySelector("#l_k"), tw = main.querySelector("#l_tw"), ld = main.querySelector("#l_d");
+    k.onchange = () => { tw.style.display = k.value === "time" ? "" : "none"; };
+    const fill = () => { const l = leaves.find(x => x.user_id === p.id && x.day === ld.value); main.querySelector("#l_n").value = l?.note || ""; if (!l) { k.value = "full"; } else if (!l.from_time) k.value = "full"; else if (l.from_time.slice(0, 5) === pc.lunch_start.slice(0, 5)) k.value = "lunch"; else { k.value = "time"; main.querySelector("#l_t").value = l.from_time.slice(0, 5); } k.onchange(); };
+    ld.onchange = fill; fill();
+    main.querySelector("#l_save").onclick = async () => {
+      const from = k.value === "full" ? null : k.value === "lunch" ? pc.lunch_start.slice(0, 5) : main.querySelector("#l_t").value;
+      if (k.value === "time" && !from) return notify("সময় দিন");
+      try { await q(sb.from("pl_att_leaves").upsert({ user_id: p.id, day: ld.value, from_time: from, note: main.querySelector("#l_n").value.trim() || null })); viewAttendance(main); } catch (e) { notify(e.message); }
+    };
+    main.querySelector("#l_del").onclick = async () => { try { await q(sb.from("pl_att_leaves").delete().eq("user_id", p.id).eq("day", ld.value)); viewAttendance(main); } catch (e) { notify(e.message); } };
+  });
   main.querySelectorAll("[data-man]").forEach(b => b.onclick = () => {
     const p = people.find(x => x.id === b.dataset.man);
     main.querySelector("#manbox").innerHTML = `<div class="warnbox" style="margin-top:12px"><b>✏️ ${esc(nm(p))} — হাতে হাজিরা</b> <span class="mute">(নেট না থাকলে, ফোন নষ্ট হলে ইত্যাদি)</span>
@@ -1494,14 +1549,15 @@ async function viewAttendance(main, stGiven) {
         <div><label>লাঞ্চ থেকে ফেরা</label><input type="time" id="m_li" style="width:auto"></div>
         <div><label>যাওয়া</label><input type="time" id="m_out" style="width:auto"></div>
         <div><label>কারণ</label><input id="m_note" placeholder="যেমন: নেট ছিল না" style="width:200px"></div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-bottom:8px"><input type="checkbox" id="m_forgot" checked style="width:auto"> আঙুল দিতে ভুলেছে (সতর্কতায় গোনা হবে)</label>
         <button class="btn" id="m_save">সেভ</button><button class="btn ghost" id="m_del">ওই দিনের হাজিরা মুছুন</button></div></div>`;
-    const md = main.querySelector("#m_d"), fill = () => { const r = days.find(x => x.user_id === p.id && x.day === md.value); main.querySelector("#m_in").value = r?.in_at ? attT(r.in_at) : ""; main.querySelector("#m_out").value = r?.out_at ? attT(r.out_at) : ""; main.querySelector("#m_lo").value = r?.lunch_out_at ? attT(r.lunch_out_at) : ""; main.querySelector("#m_li").value = r?.lunch_in_at ? attT(r.lunch_in_at) : ""; main.querySelector("#m_note").value = r?.note || ""; };
+    const md = main.querySelector("#m_d"), fill = () => { const r = days.find(x => x.user_id === p.id && x.day === md.value); main.querySelector("#m_in").value = r?.in_at ? attT(r.in_at) : ""; main.querySelector("#m_out").value = r?.out_at ? attT(r.out_at) : ""; main.querySelector("#m_lo").value = r?.lunch_out_at ? attT(r.lunch_out_at) : ""; main.querySelector("#m_li").value = r?.lunch_in_at ? attT(r.lunch_in_at) : ""; main.querySelector("#m_note").value = r?.note || ""; if (r) main.querySelector("#m_forgot").checked = r.forgot !== false; };
     md.onchange = fill; fill();
     const iso = (d, t) => t ? new Date(`${d}T${t}:00+06:00`).toISOString() : null;
     main.querySelector("#m_save").onclick = async () => {
       const d = md.value, ti = main.querySelector("#m_in").value, to = main.querySelector("#m_out").value;
       if (!d || !ti) return notify("তারিখ আর আসার সময় দিন");
-      try { await q(sb.from("pl_att_days").upsert({ user_id: p.id, day: d, in_at: iso(d, ti), out_at: iso(d, to), lunch_out_at: iso(d, main.querySelector("#m_lo").value), lunch_in_at: iso(d, main.querySelector("#m_li").value), manual: true, note: main.querySelector("#m_note").value.trim() || null, net_label: "হাতে" })); viewAttendance(main); } catch (e) { notify(e.message); }
+      try { await q(sb.from("pl_att_days").upsert({ user_id: p.id, day: d, in_at: iso(d, ti), out_at: iso(d, to), lunch_out_at: iso(d, main.querySelector("#m_lo").value), lunch_in_at: iso(d, main.querySelector("#m_li").value), manual: true, forgot: main.querySelector("#m_forgot").checked, note: main.querySelector("#m_note").value.trim() || null, net_label: "হাতে" })); viewAttendance(main); } catch (e) { notify(e.message); }
     };
     main.querySelector("#m_del").onclick = async () => { if (!await ask("ওই দিনের হাজিরা মুছবেন?")) return; try { await q(sb.from("pl_att_days").delete().eq("user_id", p.id).eq("day", md.value)); viewAttendance(main); } catch (e) { notify(e.message); } };
   });
@@ -1597,12 +1653,14 @@ async function viewWork(main) {
   const mFrom = S.wkMonth + "-01", mEnd = new Date(+S.wkMonth.slice(0, 4), +S.wkMonth.slice(5, 7), 0).getDate(), mTo = S.wkMonth + "-" + String(mEnd).padStart(2, "0");
   const qFrom = [mFrom, wkWeekStart(mFrom), wkWeekStart(S.wkDay)].sort()[0], qTo = [mTo, S.wkDay, wkAddDays(wkWeekStart(S.wkDay), 6)].sort().reverse()[0];
   const uids = adm ? people.map(p => p.id) : [S.me.id];
-  const [items, ents, links, photos, att] = await Promise.all([
+  const [items, ents, links, photos, att, attPers, attLv] = await Promise.all([
     q(sb.from("pl_work_items").select("*").in("user_id", uids).order("position").order("created_at")),
     q(sb.from("pl_work_entries").select("*").in("user_id", uids).gte("day", qFrom).lte("day", qTo)),
     q(sb.from("pl_work_links").select("*").in("user_id", uids).gte("day", qFrom).lte("day", qTo).order("created_at")),
     q(sb.from("pl_work_photos").select("*").in("user_id", uids).gte("day", qFrom).lte("day", qTo).order("created_at")),
     q(sb.from("pl_att_days").select("*").in("user_id", uids).gte("day", mFrom).lte("day", mTo)),
+    q(sb.from("pl_att_person").select("*")),
+    q(sb.from("pl_att_leaves").select("*").in("user_id", uids).gte("day", mFrom).lte("day", mTo)),
   ]);
   // প্রথমবার এমন কাউকে দেখাও যার কাজের ঘর আছে
   if (adm && S.wkAuto && !items.some(i => i.user_id === who)) { const f = people.find(p => items.some(i => i.user_id === p.id)); if (f) { who = S.wkWho = f.id; } }
@@ -1648,7 +1706,7 @@ async function viewWork(main) {
     let got = 0, n = 0;
     for (let k = 1; k <= mEnd; k++) {
       const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break;
-      const e = attEval(att.find(a => a.user_id === uid && a.day === d), cfg, d, H);
+      const e = attEval(att.find(a => a.user_id === uid && a.day === d), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), d, H, attLv.find(x => x.user_id === uid && x.day === d));
       if (e.st === "ok") { got += 1; n++; } else if (e.st === "late") { got += 0.5; n++; } else if (e.st === "absent") n++;
     }
     return n ? Math.round(got / n * 100) : null;
