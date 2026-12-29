@@ -1465,6 +1465,14 @@ async function wkShrink(file, max = 1280) {
 const wkWeekStart = (d) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 1) % 7)); return attDay(x); };
 const wkAddDays = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return attDay(x); };
 
+function wkToast(msg) {
+  const t = document.createElement("div");
+  t.textContent = msg;
+  t.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#065f46;color:#fff;padding:12px 20px;border-radius:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:9999;opacity:0;transition:all .25s;max-width:90vw";
+  document.body.appendChild(t);
+  requestAnimationFrame(() => { t.style.opacity = "1"; t.style.transform = "translateX(-50%)"; });
+  setTimeout(() => { t.style.opacity = "0"; setTimeout(() => t.remove(), 300); }, 2200);
+}
 async function viewWork(main) {
   const adm = isAdmin(), today = attDay();
   S.wkDay = S.wkDay || today; S.wkMonth = S.wkMonth || today.slice(0, 7);
@@ -1634,7 +1642,7 @@ async function viewWork(main) {
     <div class="tw"><table class="wkit"><thead><tr><th>কাজ</th><th>ধরন</th><th>প্ল্যাটফর্ম / দল</th><th>টার্গেট</th><th>কখন</th><th>নম্বর</th><th>চালু</th><th></th></tr></thead><tbody id="wkitems">
       ${myItems.map(i => `<tr data-it="${i.id}"><td><input data-f="title" value="${esc(i.title)}" style="min-width:200px"></td>
         <td><select data-f="kind">${Object.entries(WK_KIND).map(([k, v]) => `<option value="${k}" ${i.kind === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
-        <td><select data-f="platforms"><option value="">যেকোনো</option>${Object.entries(WK_PF).map(([k, v]) => `<option value="${k}" ${(i.platforms || [])[0] === k ? "selected" : ""}>${v}</option>`).join("")}</select>${i.kind === "team" ? `<input data-f="team" value="${esc(i.team || "")}" placeholder="দলের নাম" title="একই দলের নাম দিলে সবার ঘরে একই অঙ্ক" style="width:120px;margin-top:4px">` : ""}</td>
+        <td><select data-f="platforms"><option value="">যেকোনো</option>${Object.entries(WK_PF).map(([k, v]) => `<option value="${k}" ${(i.platforms || [])[0] === k ? "selected" : ""}>${v}</option>`).join("")}</select>${i.kind === "team" ? `<input data-f="team" value="${esc(i.team || "")}" placeholder="দলের নাম" title="একই দলের নাম দিলে সবার ঘরে একই অঙ্ক" style="width:120px;margin-top:4px"><label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:4px" title="দলের টাকা শুধু প্রধান লিখতে পারবে"><input data-f="lead" type="checkbox" ${i.lead ? "checked" : ""}> 👑 দলের প্রধান</label>` : ""}</td>
         <td><input data-f="target" type="number" min="0" value="${num(i.target)}" style="width:100px"></td>
         <td><select data-f="period"><option value="day" ${i.period === "day" ? "selected" : ""}>দিনে</option><option value="week" ${i.period === "week" ? "selected" : ""}>সপ্তাহে</option></select></td>
         <td><input data-f="points" type="number" min="0" value="${i.points}" style="width:70px"></td>
@@ -1790,8 +1798,11 @@ async function viewWork(main) {
   main.querySelectorAll("#wkitems tr[data-it]").forEach(tr => {
     const id = tr.dataset.it, f = (k) => tr.querySelector(`[data-f="${k}"]`);
     tr.querySelector("[data-save]").onclick = async () => {
-      S.wkEditOpen = false;
-      try { await q(sb.from("pl_work_items").update({ title: f("title").value.trim() || "কাজ", kind: f("kind").value, platforms: f("platforms").value ? [f("platforms").value] : [], target: Math.max(0, num(f("target").value)), period: f("period").value, points: Math.max(0, Math.round(num(f("points").value))), active: f("active").checked, ...(f("kind").value === "team" ? { team: (f("team")?.value || "").trim() || "team-" + who.slice(0, 6) } : {}) }).eq("id", id)); viewWork(main); } catch (e) { notify(e.message); }
+      const btn = tr.querySelector("[data-save]"); btn.disabled = true; btn.textContent = "…";
+      const teamName = (f("team")?.value || "").trim() || "team-" + who.slice(0, 6);
+      // দলে কোনো প্রধান না থাকলে এই জনই প্রধান
+      const leadV = f("kind").value === "team" ? (f("lead") ? f("lead").checked : false) || !items.some(i => i.id !== id && i.team === teamName && i.lead) : false;
+      try { await q(sb.from("pl_work_items").update({ lead: leadV, title: f("title").value.trim() || "কাজ", kind: f("kind").value, platforms: f("platforms").value ? [f("platforms").value] : [], target: Math.max(0, num(f("target").value)), period: f("period").value, points: Math.max(0, Math.round(num(f("points").value))), active: f("active").checked, ...(f("kind").value === "team" ? { team: teamName } : {}) }).eq("id", id)); S.wkEditOpen = false; await viewWork(main); wkToast("✓ সেভ হয়েছে — " + (f("title").value.trim() || "কাজ")); } catch (e) { btn.disabled = false; btn.textContent = "সেভ"; notify(e.message); }
     };
     tr.querySelector("[data-up]").onclick = async () => {
       const k = myItems.findIndex(i => i.id === id); if (k <= 0) return;
