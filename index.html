@@ -1429,7 +1429,7 @@ const WK_TPL = {
     ["শিডিউল পোস্ট ৬–৮টা", "links", [], 1, 5, "day"], ["শিডিউল পোস্ট ৮–১০টা", "links", [], 1, 5, "day"], ["শিডিউল পোস্ট ১০–১২টা", "links", [], 1, 5, "day"],
     ["লাইভ (লিংক)", "links", [], 2, 15, "week"]],
   orders: [
-    ["ওয়েবসাইট অর্ডার", "count", [], 5, 10, "day"], ["পেজের অর্ডার — দিনে (অর্ডার নম্বর)", "ids", [], 20, 25, "day"],
+    ["ওয়েবসাইট অর্ডার — দলের (শুধু হিসাব)", "count", [], 5, 0, "day"], ["পেজের অর্ডার — দিনে (অর্ডার নম্বর)", "ids", [], 20, 25, "day"],
     ["পেজের অর্ডার — রাত ৬–১২টা (অর্ডার নম্বর)", "ids", [], 10, 15, "day"], ["অর্ডারের মোট টাকা", "count", [], 60000, 20, "day"],
     ["রিভিউ নেওয়া", "count", [], 2, 10, "day"]],
 };
@@ -1557,7 +1557,7 @@ async function viewWork(main) {
   </div>
   ${adm ? `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">⚙️ কাজের ঘর সাজান — ${esc(nm(people.find(p => p.id === who)))}</h2><span class="sp"></span>
       <button class="btn ghost sm" data-tpl="social">+ সোশ্যাল মিডিয়ার ঘর</button><button class="btn ghost sm" data-tpl="orders">+ অর্ডারের ঘর</button><button class="btn sm" id="wkadd">+ নতুন ঘর</button></div>
-    <p class="mute" style="font-size:12.5px;margin:6px 0 10px">টার্গেট আর নম্বর বদলে "সেভ" চাপুন। প্ল্যাটফর্ম দিলে শুধু সেই সাইটের লিংক নেবে। "সপ্তাহে" = শনি–বৃহস্পতি মিলিয়ে টার্গেট (যেমন লাইভ সপ্তাহে ২টা)।</p>
+    <p class="mute" style="font-size:12.5px;margin:6px 0 10px">টার্গেট আর নম্বর বদলে "সেভ" চাপুন। প্ল্যাটফর্ম দিলে শুধু সেই সাইটের লিংক নেবে। "সপ্তাহে" = শনি–বৃহস্পতি মিলিয়ে টার্গেট (যেমন লাইভ সপ্তাহে ২টা)। নম্বর ০ দিলে ঘরটা শুধু হিসাবের জন্য — যেমন ওয়েবসাইটের অর্ডার, যা কারও একার নামে যায় না।</p>
     <div class="tw"><table class="wkit"><thead><tr><th>কাজ</th><th>ধরন</th><th>প্ল্যাটফর্ম</th><th>টার্গেট</th><th>কখন</th><th>নম্বর</th><th>চালু</th><th></th></tr></thead><tbody id="wkitems">
       ${myItems.map(i => `<tr data-it="${i.id}"><td><input data-f="title" value="${esc(i.title)}" style="min-width:200px"></td>
         <td><select data-f="kind">${Object.entries(WK_KIND).map(([k, v]) => `<option value="${k}" ${i.kind === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
@@ -1579,7 +1579,7 @@ async function viewWork(main) {
     const isMoney = it.kind === "count" && tg >= 1000;
     const el = document.createElement("div"); el.className = "wkcard";
     const pfTxt = (it.platforms || []).length ? " · " + it.platforms.map(p => WK_PF[p]).join(", ") : "";
-    el.innerHTML = `<div class="wkhd"><b>${esc(it.title)}</b><span class="mute" style="font-size:12.5px">${WK_KIND[it.kind]}${pfTxt}${it.period === "week" ? " · এই সপ্তাহে" : ""} · ${it.points} নম্বর</span>
+    el.innerHTML = `<div class="wkhd"><b>${esc(it.title)}</b><span class="mute" style="font-size:12.5px">${WK_KIND[it.kind]}${pfTxt}${it.period === "week" ? " · এই সপ্তাহে" : ""} · ${it.points ? it.points + " নম্বর" : "শুধু হিসাব — নম্বরে গোনা হয় না"}</span>
       <span class="wkpg">${isMoney ? "৳" + Math.round(d).toLocaleString("en-IN") : d} / ${isMoney ? "৳" + tg.toLocaleString("en-IN") : tg}</span></div>
       <div class="wkbar ${pct >= 100 ? "" : pct >= 50 ? "mid" : "low"}"><i style="width:${pct}%"></i></div><div data-body></div>`;
     const body = el.querySelector("[data-body]");
