@@ -1740,7 +1740,7 @@ async function viewWork(main) {
     if (head) { box.appendChild(secHead(...head)); return; }
     const tg = tgtOn(it, S.wkDay) || 1, money = it.kind === "team" || (it.kind === "count" && tg >= 1000);
     const [ic, bg] = KIND_ICON[it.kind] || ["•", "#eef2f7"], pi = iconOf(it);
-    const el = document.createElement("div"); el.className = "wkc " + (["links", "photos"].includes(it.kind) ? "g-post" : "g-order") + (it.kind === "team" ? " wkteam wide" : "");
+    const el = document.createElement("div"); el.className = "wkc " + (["links", "photos"].includes(it.kind) ? "g-post" : "g-order") + (it.kind === "team" ? " wkteam" : "");
     const pfTxt = (it.platforms || []).length ? " · " + it.platforms.map(p => WK_PF[p]).join(", ") : "";
     el.innerHTML = `<div class="top"><span class="ico" style="background:${pi ? pi[1] : bg};color:${pi ? "#fff" : "inherit"}">${pi ? pi[0] : ic}</span>
         <div style="min-width:0"><div class="tt">${esc(it.title)}</div>${adm ? `<div class="meta">${WK_KIND[it.kind]}${pfTxt}${it.period === "week" ? " · এই সপ্তাহে" : ""} · ${it.points ? it.points + " নম্বর" : "শুধু হিসাব"}</div>` : it.period === "week" ? `<div class="meta">এই সপ্তাহে</div>` : ""}</div>
@@ -1782,7 +1782,7 @@ async function viewWork(main) {
         me && me.val > me.tgt ? `বাড়তি ${tkf(me.val - me.tgt)} — আগের ঘাটতিতে গেছে` : "", `এই মাসে ${tkf(mV)} / ${tkf(mT)}`, `দল: ${mates.join(", ")}${by ? " · শেষ লিখেছেন " + by : ""}`].filter(Boolean);
       body.innerHTML = `${adm ? `<div class="info" style="margin-bottom:10px">${info.join(" · ")}</div>` : ""}
         ${canTeam ? `<div class="wkmoney"><div class="in"><span>৳</span><input type="number" min="0" inputmode="numeric" data-tv value="${r?.value ?? ""}" placeholder="০"></div><button data-ts>সেভ</button></div>` : (adm && who !== S.me.id ? "" : `<div class="info">👑 এই অঙ্কটা ${esc(leadNm || "দলের প্রধান")} লিখবে — আপনি শুধু দেখবেন। লক্ষ্য পূরণ হলে আপনিও পুরো নম্বর পাবেন।</div>`)}
-        ${adm ? `<div class="wkmoney" style="margin-top:8px"><div class="in" style="background:#fff7"><span style="font-size:13px">আজকের লক্ষ্য ৳</span><input type="number" min="0" data-tt value="${tg}" style="font-size:16px"></div><button data-tts style="background:#c2410c">লক্ষ্য সেভ</button></div>` : ""}`;
+        ${adm ? `<div class="wkmoney" style="margin-top:8px"><div class="in" style="background:#fff7;padding:0 10px"><span style="font-size:12px;white-space:nowrap">লক্ষ্য ৳</span><input type="number" min="0" data-tt value="${tg}" style="font-size:15px"></div><button data-tts style="background:#c2410c;padding:0 12px;white-space:nowrap">লক্ষ্য সেভ</button></div>` : ""}`;
       const up = async (patch) => {
         const row = { team: it.team, day: S.wkDay, value: r?.value ?? null, target: r?.target ?? null, ...patch, updated_at: new Date().toISOString() };
         await q(sb.from("pl_work_team").upsert(row));
