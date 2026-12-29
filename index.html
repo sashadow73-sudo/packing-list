@@ -1561,7 +1561,7 @@ async function viewWork(main) {
     <p class="mute" style="margin:4px 0 8px;font-size:12.5px">মোট = কাজ ৮০% + হাজিরা ২০% (সময়মতো ১, দেরি ½, আসেনি ০)। নামে চাপলে তার কাজ নিচে দেখাবে।</p>
     <div class="tw"><table class="wkrank"><thead><tr><th>#</th><th>নাম</th><th>কাজ</th><th>হাজিরা</th><th>মোট</th></tr></thead><tbody>
     ${people.map(p => { const w = score(p.id), a = attScore(p.id); return { p, w, a, t: w == null && a == null ? -1 : Math.round((w ?? 0) * 0.8 + (a ?? 0) * 0.2) }; }).sort((x, y) => y.t - x.t)
-      .map((r, i) => `<tr data-pick="${r.p.id}" class="${r.p.id === who ? "sel" : ""}" style="cursor:pointer"><td>${r.t >= 0 ? (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1) : ""}</td><td><b>${esc(nm(r.p))}</b></td><td>${r.w == null ? `<span class="mute">কাজের ঘর নেই</span>` : r.w + "%"}</td><td>${r.a == null ? "—" : r.a + "%"}</td><td><b>${r.t >= 0 ? r.t : "—"}</b></td></tr>`).join("")}
+      .map((r, i) => `<tr data-pick="${r.p.id}" class="${r.p.id === who ? "sel" : ""}" style="cursor:pointer"><td>${r.t >= 0 ? (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1) : ""}</td><td><b>${esc(nm(r.p))}</b></td><td>${r.w != null ? r.w + "%" : items.some(i => i.user_id === r.p.id && i.active) ? `<span class="mute">হিসাব শুরু হয়নি</span>` : `<span class="mute">কাজের ঘর নেই</span>`}</td><td>${r.a == null ? "—" : r.a + "%"}</td><td><b>${r.t >= 0 ? r.t : "—"}</b></td></tr>`).join("")}
     </tbody></table></div></div>` : ""}
   <div class="card">
     <div class="row" style="gap:8px;flex-wrap:wrap">
