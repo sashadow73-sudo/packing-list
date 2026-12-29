@@ -1419,7 +1419,7 @@ async function viewAttendance(main, stGiven) {
     ${todayRows.map(({ p, r, e, dv }) => `<div class="acard ${e.st}">
       <div class="top"><span class="av">${esc(nm(p).trim().charAt(0).toUpperCase())}</span><div style="min-width:0;flex:1"><div class="nm">${esc(nm(p))}</div><div class="of">${r?.net_label ? "📶 " + esc(r.net_label) : "&nbsp;"}${r?.manual ? " · হাতে" : ""}</div></div>${pill(e)}</div>
       <div class="tm"><div>আসা<b>${r?.in_at ? BNd(attT(r.in_at)) : "—"}</b></div><div>লাঞ্চ <span style="opacity:.6">${BNd(cfgOf(p.id).lunch_start.slice(0, 5))}</span><b style="${e.llate ? "color:#b45309" : ""}">${e.lo != null ? BNd(String(Math.floor(e.lo / 60)).padStart(2, "0") + ":" + String(e.lo % 60).padStart(2, "0")) + (e.auto ? "*" : "") + "–" + (r?.lunch_in_at ? BNd(attT(r.lunch_in_at)) : "…") : "—"}</b></div><div>যাওয়া<b>${r?.out_at ? BNd(attT(r.out_at)) : "—"}</b></div>${e.work ? `<div>কাজ<b>${minTxt(e.work)}</b></div>` : ""}</div>
-      <div class="ft">${dv ? "📱 ফোন রেজিস্টার করা" : "⚠️ ফোন রেজিস্টার হয়নি"}${superU && dv ? `<button data-rst="${p.id}" title="নতুন ফোন রেজিস্টার করতে দিন">রিসেট</button>` : `<span style="margin-left:auto"></span>`}<button data-lv="${p.id}">🌴 ছুটি</button>${superU ? `<button data-man="${p.id}">✏️ হাতে</button>` : ""}</div>
+      <div class="ft">${dv ? "📱 ফোন রেজিস্টার করা" : "⚠️ ফোন রেজিস্টার হয়নি"}${superU && dv ? `<button data-rst="${p.id}" title="নতুন ফোন রেজিস্টার করতে দিন">রিসেট</button>` : `<span style="margin-left:auto"></span>`}<button data-lv="${p.id}">🌴 ছুটি</button>${superU || p.id !== S.me.id ? `<button data-man="${p.id}">✏️ হাতে</button>` : ""}</div>
     </div>`).join("")}
     </div>
     <div id="manbox"></div>
@@ -1531,16 +1531,9 @@ async function viewAttendance(main, stGiven) {
     main.querySelector("#l_save").onclick = async () => {
       const from = k.value === "full" ? null : k.value === "lunch" ? pc.lunch_start.slice(0, 5) : main.querySelector("#l_t").value;
       if (k.value === "time" && !from) return notify("সময় দিন");
-      try { await q(sb.from("pl_att_leaves").upsert({ user_id: p.id, day: ld.value, from_time: from, note: main.querySelector("#l_n").value.trim() || null })); viewAttendance(main); } catch (e) { notify(e.message); }
+      try { await q(sb.from("pl_att_leaves").upsert({ user_id: p.id, day: ld.value, from_time: from, note: main.querySelector("#l_n").value.trim() || null })); main.querySelector("#manbox").innerHTML = ""; wkToast("✅ ছুটি সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
     };
-    main.querySelector("#l_del").onclick = async () => { try { await q(sb.from("pl_att_leaves").delete().eq("user_id", p.id).eq("day", ld.value)); viewAttendance(main); } catch (e) { notify(e.message); } };
-  });
-  if (!superU) return;
-
-  main.querySelectorAll("[data-rst]").forEach(b => b.onclick = async () => {
-    const p = people.find(x => x.id === b.dataset.rst);
-    if (!await ask(`${nm(p)}-এর ফোন রিসেট করবেন? এরপর সে নতুন ফোন রেজিস্টার করতে পারবে।`)) return;
-    S.attSt = null; try { await fn("pl-attendance", { action: "reset-device", user_id: p.id }); viewAttendance(main); } catch (e) { notify(e.message); }
+    main.querySelector("#l_del").onclick = async () => { try { await q(sb.from("pl_att_leaves").delete().eq("user_id", p.id).eq("day", ld.value)); main.querySelector("#manbox").innerHTML = ""; wkToast("ছুটি বাতিল হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); } };
   });
   main.querySelectorAll("[data-man]").forEach(b => b.onclick = () => {
     const p = people.find(x => x.id === b.dataset.man);
@@ -1560,9 +1553,16 @@ async function viewAttendance(main, stGiven) {
     main.querySelector("#m_save").onclick = async () => {
       const d = md.value, ti = main.querySelector("#m_in").value, to = main.querySelector("#m_out").value;
       if (!d || !ti) return notify("তারিখ আর আসার সময় দিন");
-      try { await q(sb.from("pl_att_days").upsert({ user_id: p.id, day: d, in_at: iso(d, ti), out_at: iso(d, to), lunch_out_at: iso(d, main.querySelector("#m_lo").value), lunch_in_at: iso(d, main.querySelector("#m_li").value), manual: true, forgot: main.querySelector("#m_forgot").checked, note: main.querySelector("#m_note").value.trim() || null, net_label: "হাতে" })); viewAttendance(main); } catch (e) { notify(e.message); }
+      try { await q(sb.from("pl_att_days").upsert({ user_id: p.id, day: d, in_at: iso(d, ti), out_at: iso(d, to), lunch_out_at: iso(d, main.querySelector("#m_lo").value), lunch_in_at: iso(d, main.querySelector("#m_li").value), manual: true, forgot: main.querySelector("#m_forgot").checked, note: main.querySelector("#m_note").value.trim() || null, net_label: "হাতে" })); main.querySelector("#manbox").innerHTML = ""; wkToast("✅ সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
     };
-    main.querySelector("#m_del").onclick = async () => { if (!await ask("ওই দিনের হাজিরা মুছবেন?")) return; try { await q(sb.from("pl_att_days").delete().eq("user_id", p.id).eq("day", md.value)); viewAttendance(main); } catch (e) { notify(e.message); } };
+    main.querySelector("#m_del").onclick = async () => { if (!await ask("ওই দিনের হাজিরা মুছবেন?")) return; try { await q(sb.from("pl_att_days").delete().eq("user_id", p.id).eq("day", md.value)); main.querySelector("#manbox").innerHTML = ""; wkToast("মুছে ফেলা হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); } };
+  });
+  if (!superU) return;
+
+  main.querySelectorAll("[data-rst]").forEach(b => b.onclick = async () => {
+    const p = people.find(x => x.id === b.dataset.rst);
+    if (!await ask(`${nm(p)}-এর ফোন রিসেট করবেন? এরপর সে নতুন ফোন রেজিস্টার করতে পারবে।`)) return;
+    S.attSt = null; try { await fn("pl-attendance", { action: "reset-device", user_id: p.id }); viewAttendance(main); } catch (e) { notify(e.message); }
   });
   main.querySelector("#addnet").onclick = async () => {
     const label = main.querySelector("#nlabel").value.trim(); if (!label) return notify("নেটওয়ার্কের একটা নাম দিন (যেমন: নবাবপুর Wi-Fi 1)");
