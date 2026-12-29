@@ -1692,11 +1692,13 @@ async function viewWork(main) {
       const r = teamRow(it, S.wkDay), mates = items.filter(i => i.team === it.team && i.active).map(i => nm(people.find(p => p.id === i.user_id) || (i.user_id === S.me.id ? S.me : null))).filter(Boolean);
       const by = r?.updated_by ? nm(people.find(p => p.id === r.updated_by) || (r.updated_by === S.me.id ? S.me : null)) : "";
       const EE = teamEff(it), me = EE[S.wkDay];
+      const lead = items.find(i => i.team === it.team && i.lead && i.active), leadNm = lead ? nm(people.find(p => p.id === lead.user_id) || (lead.user_id === S.me.id ? S.me : null)) : "";
+      const canTeam = canEdit && (adm || it.lead);
       const mT = Object.values(EE).reduce((a, x) => a + x.tgt, 0), mV = Object.values(EE).reduce((a, x) => a + x.val, 0);
       const info = [me && me.val < me.tgt ? (me.filled ? `ঘাটতি ${tkf(me.tgt - me.val)} — পরের দিনের বাড়তি থেকে ${tkf(me.filled)} পূরণ${me.eff < me.tgt ? `, বাকি ${tkf(me.tgt - me.eff)}` : " ✅"}` : `ঘাটতি ${tkf(me.tgt - me.val)} — পরের দিন বাড়তি হলে পূরণ হবে`) : "",
         me && me.val > me.tgt ? `বাড়তি ${tkf(me.val - me.tgt)} — আগের ঘাটতিতে গেছে` : "", `এই মাসে ${tkf(mV)} / ${tkf(mT)}`, `দল: ${mates.join(", ")}${by ? " · শেষ লিখেছেন " + by : ""}`].filter(Boolean);
       body.innerHTML = `${adm ? `<div class="info" style="margin-bottom:10px">${info.join(" · ")}</div>` : ""}
-        <div class="wkmoney"><div class="in"><span>৳</span><input type="number" min="0" inputmode="numeric" data-tv value="${r?.value ?? ""}" placeholder="০" ${canEdit ? "" : "disabled"}></div>${canEdit ? `<button data-ts>সেভ</button>` : ""}</div>
+        ${canTeam ? `<div class="wkmoney"><div class="in"><span>৳</span><input type="number" min="0" inputmode="numeric" data-tv value="${r?.value ?? ""}" placeholder="০"></div><button data-ts>সেভ</button></div>` : `<div class="info">👑 এই অঙ্কটা ${esc(leadNm || "দলের প্রধান")} লিখবে — আপনি শুধু দেখবেন। লক্ষ্য পূরণ হলে আপনিও পুরো নম্বর পাবেন।</div>`}
         ${adm ? `<div class="wkmoney" style="margin-top:8px"><div class="in" style="background:#fff7"><span style="font-size:13px">আজকের লক্ষ্য ৳</span><input type="number" min="0" data-tt value="${tg}" style="font-size:16px"></div><button data-tts style="background:#c2410c">লক্ষ্য সেভ</button></div>` : ""}`;
       const up = async (patch) => {
         const row = { team: it.team, day: S.wkDay, value: r?.value ?? null, target: r?.target ?? null, ...patch, updated_at: new Date().toISOString() };
@@ -1706,7 +1708,7 @@ async function viewWork(main) {
       };
       const tv = body.querySelector("[data-tv]");
       const ts = body.querySelector("[data-ts]"); if (ts) ts.onclick = () => up({ value: Math.max(0, num(tv.value)), updated_by: S.me.id }).catch(e => notify(e.message));
-      if (tv && canEdit) tv.onkeydown = (e) => { if (e.key === "Enter") ts.click(); };
+      if (tv && ts) tv.onkeydown = (e) => { if (e.key === "Enter") ts.click(); };
       const tts = body.querySelector("[data-tts]"); if (tts) tts.onclick = () => up({ target: Math.max(0, num(body.querySelector("[data-tt]").value)) }).catch(e => notify(e.message));
     } else if (it.kind === "photos") {
       const mine = dayPhotos.filter(f => f.item_id === it.id);
