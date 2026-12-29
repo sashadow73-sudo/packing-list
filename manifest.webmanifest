@@ -1,7 +1,7 @@
 {
-  "name": "প্যাকিং লিস্ট — Zapai & Kido",
-  "short_name": "প্যাকিং লিস্ট",
-  "description": "Zapai & Kido packing list, receiving and pricing",
+  "name": "Zapai & Kido অফিস",
+  "short_name": "Zapai & Kido",
+  "description": "Zapai & Kido office — packing list, attendance, daily work",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
