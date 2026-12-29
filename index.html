@@ -856,6 +856,8 @@ async function boot() {
   const [ht, hid] = location.hash.replace(/^#/, "").split("/");
   if (ht && ht !== "new" && ht !== "edit") { S.tab = ht; if (hid) { if (ht === "cargobill") S.cargoBill = hid; else S.lotId = hid; } }
   if (LOT_TABS.includes(S.tab) && !S.lotId) S.tab = "lots";
+  if (!isAdmin() && !ht) S.tab = "attendance";   // কর্মচারী লগইন করলে আগে হাজিরা
+  S.tab = staffTab(S.tab);
   history.replaceState({ tab: S.tab || "lots", lotId: S.lotId, cargoBill: S.cargoBill }, "", navHash());
   render();
 }
@@ -919,7 +921,9 @@ function showSetup() {
 // ---------- shell ----------
 const TITLES = { attendance: "হাজিরা", work: "দৈনিক কাজ", lots: "ড্যাশবোর্ড", lot: "লট বিস্তারিত", new: "প্যাকিং লিস্ট যোগ করুন", edit: "লট এডিট", receive: "মাল মেলান", staff: "এমপ্লয়ি", settings: "সেটিংস", report: "রিপোর্ট", suppliers: "সাপ্লায়ার", activity: "অ্যাক্টিভিটি", stickers: "স্টিকার প্রিন্ট", feedback: "ক্রেতার মতামত", cargo: "কার্গো বিলের খাতা", cargobill: "কার্গো বিল" };
 function render() {
-  const tabs = [["lots", "📊", "ড্যাশবোর্ড"], ["attendance", "🕘", "হাজিরা"], ["work", "📝", "দৈনিক কাজ"], ["exchange", "🔄", "এক্সচেঞ্জ / রিটার্ন"], ["stickers", "🏷️", "স্টিকার প্রিন্ট"]];
+  S.tab = staffTab(S.tab);
+  const tabs = isAdmin() ? [["lots", "📊", "ড্যাশবোর্ড"], ["attendance", "🕘", "হাজিরা"], ["work", "📝", "দৈনিক কাজ"], ["exchange", "🔄", "এক্সচেঞ্জ / রিটার্ন"], ["stickers", "🏷️", "স্টিকার প্রিন্ট"]]
+    : [["attendance", "🕘", "হাজিরা"], ["work", "📝", "দৈনিক কাজ"], ["stickers", "🏷️", "স্টিকার প্রিন্ট"]];
   if (isAdmin()) tabs.push(["new", "➕", "প্যাকিং লিস্ট যোগ করুন"], ["feedback", "💬", "ক্রেতার মতামত"], ["cargo", "🚢", "কার্গো বিল"], ["report", "📈", "রিপোর্ট"], ["suppliers", "🏭", "সাপ্লায়ার"], ["activity", "🕘", "অ্যাক্টিভিটি"]);
   if (cargoRO()) tabs.push(["cargo", "🚢", "কার্গো বিল"]);
   if (isSuper()) tabs.push(["staff", "👥", "এমপ্লয়ি"], ["settings", "⚙️", "সেটিংস"]);
@@ -1099,8 +1103,10 @@ function lanternInit() {
 // ব্রাউজার/ফোনের Back বোতাম যেন আগের পেজে যায়
 const LOT_TABS = ["lot", "receive", "edit"];
 const navHash = () => "#" + S.tab + (LOT_TABS.includes(S.tab) && S.lotId ? "/" + S.lotId : S.tab === "cargobill" && S.cargoBill ? "/" + S.cargoBill : "");
+// কর্মচারীদের ড্যাশবোর্ড/লট আর এক্সচেঞ্জ লাগে না (কার্গো দেখার অনুমতি থাকলে লট খুলতে পারে)
+const staffTab = (t) => isAdmin() ? t : (["lots", "receive", "exchange", "new", "edit"].includes(t) || (t === "lot" && !cargoRO())) ? "attendance" : t;
 function go(tab, lotId, noPush) {
-  S.tab = tab; if (lotId !== undefined && lotId !== S.lotId) { S.lotId = lotId; S.lotTab = "pl"; }
+  S.tab = staffTab(tab); if (lotId !== undefined && lotId !== S.lotId) { S.lotId = lotId; S.lotTab = "pl"; }
   if (!noPush && location.hash !== navHash()) history.pushState({ tab: S.tab, lotId: S.lotId, cargoBill: S.cargoBill }, "", navHash());
   render(); window.scrollTo(0, 0);
 }
