@@ -1543,7 +1543,8 @@ async function viewWork(main) {
     }
     return n ? Math.round(got / n * 100) : null;
   };
-  const canEdit = adm || S.wkDay === today;
+  // কাজ জমা দিতে পারে শুধু নিজে, আজকের দিনে — অ্যাডমিন অন্যের পাতা শুধু দেখবে
+  const canEdit = who === S.me.id && S.wkDay === today;
   const myItems = items.filter(i => i.user_id === who && (i.active || adm)).sort((a, b) => a.position - b.position);
   const dayOff = !workDay(S.wkDay);
   const BN = (n) => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
@@ -1678,7 +1679,7 @@ async function viewWork(main) {
     <div style="position:relative;z-index:1;flex:1;min-width:220px">
       <h2>${adm ? esc(nm(whoP)) + "-এর কাজ" : "আজকের কাজ"}</h2>
       <div class="sub">${dLabel}${adm ? "" : " · " + esc(nm(S.me))}</div>
-      <div class="chips"><span class="chip">🏆 এই মাসে ${monthTotal(who) == null ? "—" : BN(monthTotal(who)) + " নম্বর"}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা</span>` : ""}</div>
+      <div class="chips"><span class="chip">🏆 এই মাসে ${monthTotal(who) == null ? "—" : BN(monthTotal(who)) + " নম্বর"}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
       ${adm ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><select id="wkwho" style="width:auto;min-width:160px">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select><input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto"></div>` : `<input type="date" id="wkd" value="${S.wkDay}" style="display:none">`}
     </div>
     <div class="wkring" id="wkring"><div><b id="wkringv">০%</b><small>আজ</small></div></div>
@@ -1775,12 +1776,12 @@ async function viewWork(main) {
       const by = r?.updated_by ? nm(people.find(p => p.id === r.updated_by) || (r.updated_by === S.me.id ? S.me : null)) : "";
       const EE = teamEff(it), me = EE[S.wkDay];
       const lead = items.find(i => i.team === it.team && i.lead && i.active), leadNm = lead ? nm(people.find(p => p.id === lead.user_id) || (lead.user_id === S.me.id ? S.me : null)) : "";
-      const canTeam = canEdit && (adm || it.lead);
+      const canTeam = canEdit && it.lead;
       const mT = Object.values(EE).reduce((a, x) => a + x.tgt, 0), mV = Object.values(EE).reduce((a, x) => a + x.val, 0);
       const info = [me && me.val < me.tgt ? (me.filled ? `ঘাটতি ${tkf(me.tgt - me.val)} — পরের দিনের বাড়তি থেকে ${tkf(me.filled)} পূরণ${me.eff < me.tgt ? `, বাকি ${tkf(me.tgt - me.eff)}` : " ✅"}` : `ঘাটতি ${tkf(me.tgt - me.val)} — পরের দিন বাড়তি হলে পূরণ হবে`) : "",
         me && me.val > me.tgt ? `বাড়তি ${tkf(me.val - me.tgt)} — আগের ঘাটতিতে গেছে` : "", `এই মাসে ${tkf(mV)} / ${tkf(mT)}`, `দল: ${mates.join(", ")}${by ? " · শেষ লিখেছেন " + by : ""}`].filter(Boolean);
       body.innerHTML = `${adm ? `<div class="info" style="margin-bottom:10px">${info.join(" · ")}</div>` : ""}
-        ${canTeam ? `<div class="wkmoney"><div class="in"><span>৳</span><input type="number" min="0" inputmode="numeric" data-tv value="${r?.value ?? ""}" placeholder="০"></div><button data-ts>সেভ</button></div>` : `<div class="info">👑 এই অঙ্কটা ${esc(leadNm || "দলের প্রধান")} লিখবে — আপনি শুধু দেখবেন। লক্ষ্য পূরণ হলে আপনিও পুরো নম্বর পাবেন।</div>`}
+        ${canTeam ? `<div class="wkmoney"><div class="in"><span>৳</span><input type="number" min="0" inputmode="numeric" data-tv value="${r?.value ?? ""}" placeholder="০"></div><button data-ts>সেভ</button></div>` : (adm && who !== S.me.id ? "" : `<div class="info">👑 এই অঙ্কটা ${esc(leadNm || "দলের প্রধান")} লিখবে — আপনি শুধু দেখবেন। লক্ষ্য পূরণ হলে আপনিও পুরো নম্বর পাবেন।</div>`)}
         ${adm ? `<div class="wkmoney" style="margin-top:8px"><div class="in" style="background:#fff7"><span style="font-size:13px">আজকের লক্ষ্য ৳</span><input type="number" min="0" data-tt value="${tg}" style="font-size:16px"></div><button data-tts style="background:#c2410c">লক্ষ্য সেভ</button></div>` : ""}`;
       const up = async (patch) => {
         const row = { team: it.team, day: S.wkDay, value: r?.value ?? null, target: r?.target ?? null, ...patch, updated_at: new Date().toISOString() };
@@ -1827,7 +1828,9 @@ async function viewWork(main) {
         const k = ents.findIndex(e => e.item_id === it.id && e.day === S.wkDay); if (k >= 0) ents[k] = row; else ents.push(row);
         paint(el, it); flash(el);
       };
-      if (it.kind === "check") {
+      if (!canEdit) {
+        body.innerHTML = cur?.updated_at ? `<div class="mute" style="font-size:12px">শেষ বদল: ${new Date(cur.updated_at).toLocaleTimeString("bn-BD", { timeZone: ATT_TZ, hour: "numeric", minute: "2-digit" })}</div>` : "";
+      } else if (it.kind === "check") {
         body.innerHTML = `<label class="wkup" style="border-style:solid"><input type="checkbox" data-chk ${num(cur?.value) ? "checked" : ""} ${canEdit ? "" : "disabled"} style="width:20px;height:20px"> হয়েছে</label>`;
         const ck = body.querySelector("[data-chk]"); ck.onchange = () => put(ck.checked ? 1 : 0).catch(e => notify(e.message));
       } else if (money) {
