@@ -1622,6 +1622,12 @@ async function viewWork(main) {
     .wkup{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px dashed #cbd5e1;border-radius:14px;padding:14px;cursor:pointer;color:#475569;font-weight:600;background:#fbfdff}
     .wkup:hover{border-color:#0f766e;color:#0f766e}
     .wkteam{background:linear-gradient(135deg,#fff7ed,#ffedd5);border-color:#fed7aa}
+    /* দলের টাকা: অর্ডারের ভাগের মাথায় এক লাইনের চওড়া ফিতা */
+    .wkc .mid{display:flex;flex-direction:column;gap:12px}
+    .wkc.strip{position:relative;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px 18px}
+    .wkc.strip .top{flex:1 1 220px} .wkc.strip .mid{flex:1 1 200px;gap:8px} .wkc.strip [data-body]{flex:1 1 260px}
+    .wkc.strip .num b{font-size:26px} .wkc.strip .wksaved{position:absolute;right:18px;bottom:4px;margin:0}
+    .wkc.strip [data-body] .info{margin-bottom:6px!important}
     .wkteam .num b{color:#c2410c}
     .wkteam .info{font-size:12.5px;color:#9a3412;line-height:1.6}
     .wkrank{width:100%;border-collapse:separate;border-spacing:0 6px}
@@ -1735,17 +1741,18 @@ async function viewWork(main) {
   const groups = [["post", "📣 সোশ্যাল মিডিয়ার কাজ", actItems.filter(isPost)], ["order", "🛒 অর্ডারের কাজ", actItems.filter(i => !isPost(i))]].filter(g => g[2].length);
   const secHead = (key, title, L) => { const h = document.createElement("div"); h.className = "wkgh g-" + key; h.dataset.g = key; h.innerHTML = `<b>${title}</b><span class="c">${BN(L.length)}টা কাজ</span><span class="p" data-gp></span>`; return h; };
   const paintGroups = () => groups.forEach(([key, , L]) => { const h = box.querySelector(`.wkgh[data-g="${key}"] [data-gp]`); if (!h) return; const v = groupPct(L); h.textContent = v == null ? "" : "আজ " + BN(v) + "%"; h.className = "p " + (v >= 100 ? "full" : v >= 50 ? "mid" : ""); });
-  const order = groups.length > 1 ? groups.flatMap(([key, title, L]) => [{ head: [key, title, L] }, ...L.map(it => ({ it }))]) : actItems.map(it => ({ it }));
+  const teamFirst = (L) => [...L.filter(i => i.kind === "team"), ...L.filter(i => i.kind !== "team")];
+  const order = groups.length > 1 ? groups.flatMap(([key, title, L]) => [{ head: [key, title, L] }, ...teamFirst(L).map(it => ({ it }))]) : teamFirst(actItems).map(it => ({ it }));
   order.forEach(({ head, it }) => {
     if (head) { box.appendChild(secHead(...head)); return; }
     const tg = tgtOn(it, S.wkDay) || 1, money = it.kind === "team" || (it.kind === "count" && tg >= 1000);
     const [ic, bg] = KIND_ICON[it.kind] || ["•", "#eef2f7"], pi = iconOf(it);
-    const el = document.createElement("div"); el.className = "wkc " + (["links", "photos"].includes(it.kind) ? "g-post" : "g-order") + (it.kind === "team" ? " wkteam" : "");
+    const el = document.createElement("div"); el.className = "wkc " + (["links", "photos"].includes(it.kind) ? "g-post" : "g-order") + (it.kind === "team" ? " wkteam wide strip" : "");
     const pfTxt = (it.platforms || []).length ? " · " + it.platforms.map(p => WK_PF[p]).join(", ") : "";
     el.innerHTML = `<div class="top"><span class="ico" style="background:${pi ? pi[1] : bg};color:${pi ? "#fff" : "inherit"}">${pi ? pi[0] : ic}</span>
         <div style="min-width:0"><div class="tt">${esc(it.title)}</div>${adm ? `<div class="meta">${WK_KIND[it.kind]}${pfTxt}${it.period === "week" ? " · এই সপ্তাহে" : ""} · ${it.points ? it.points + " নম্বর" : "শুধু হিসাব"}</div>` : it.period === "week" ? `<div class="meta">এই সপ্তাহে</div>` : ""}</div>
         <span class="ok" data-ok>✓ পূরণ</span></div>
-      <div class="num" data-num></div><div class="bar"><i></i></div><div data-body></div><div class="wksaved">✓ সেভ হয়েছে</div>`;
+      <div class="mid"><div class="num" data-num></div><div class="bar"><i></i></div></div><div data-body></div><div class="wksaved">✓ সেভ হয়েছে</div>`;
     const body = el.querySelector("[data-body]");
     if (it.kind === "links" || it.kind === "ids") {
       const mine = links.filter(l => l.item_id === it.id && l.day === S.wkDay);
