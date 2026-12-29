@@ -1413,7 +1413,7 @@ async function viewAttendance(main, stGiven) {
   </div>
   ${sup ? `
   <div class="card">
-    <div class="asec"><h2>📋 আজকের বোর্ড</h2>${superU ? "" : `<span class="ro-chip">👁️ শুধু দেখা</span>`}
+    <div class="asec"><h2>📋 আজকের বোর্ড</h2>
       <div class="acount"><span style="background:#d1fae5;color:#047857">✅ সময়মতো ${BNd(cnt(x => x.e.st === "ok"))}</span><span style="background:#fef3c7;color:#b45309">⏰ দেরি ${BNd(cnt(x => x.e.st === "late"))}</span><span style="background:#fee2e2;color:#b91c1c">❌ আসেনি ${BNd(cnt(x => x.e.st === "absent"))}</span><span style="background:#f1f5f9;color:#64748b">🕘 বাকি ${BNd(cnt(x => x.e.st === "wait"))}</span></div></div>
     <div class="agrid">
     ${todayRows.map(({ p, r, e, dv }) => `<div class="acard ${e.st}">
@@ -1852,7 +1852,7 @@ async function viewWork(main) {
   <div class="wkhero">
     <div style="position:relative;z-index:1;flex:1;min-width:220px">
       <h2>${adm ? esc(nm(whoP)) + "-এর কাজ" : "আজকের কাজ"}</h2>
-      <div class="sub">${dLabel}${adm ? (sadm ? "" : " · 👁️ শুধু দেখা — বদলাতে পারেন শুধু সুপার অ্যাডমিন") : " · " + esc(nm(S.me))}</div>
+      <div class="sub">${dLabel}${adm ? "" : " · " + esc(nm(S.me))}</div>
       <div class="chips"><span class="chip">🏆 এই মাসে ${monthTotal(who) == null ? "—" : BN(monthTotal(who)) + " নম্বর"}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
       ${adm ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><select id="wkwho" style="width:auto;min-width:160px">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select><input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto"></div>` : `<input type="date" id="wkd" value="${S.wkDay}" style="display:none">`}
     </div>
