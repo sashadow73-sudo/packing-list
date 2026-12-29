@@ -1227,6 +1227,7 @@ let _swa = null;
 const swa = async () => _swa || (_swa = await import("https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@13/+esm"));
 function attEval(row, cfg, dayStr, holidays) {
   const dow = new Date(dayStr + "T12:00:00").getDay();
+  if (cfg.start_day && dayStr < cfg.start_day && !(row && row.in_at)) return { st: "pre", txt: "—" };
   if (holidays[dayStr]) return { st: "holiday", txt: "🎉 ছুটি" + (holidays[dayStr] ? " — " + holidays[dayStr] : "") };
   if ((cfg.weekly_off || []).includes(dow)) return { st: "off", txt: "সাপ্তাহিক ছুটি" };
   if (!row || !row.in_at) {
@@ -1328,6 +1329,7 @@ async function viewAttendance(main) {
       <div><label>লাঞ্চ শুরু</label><input type="time" id="c_ls" value="${cfg.lunch_start.slice(0, 5)}"></div>
       <div><label>লাঞ্চ শেষ</label><input type="time" id="c_le" value="${cfg.lunch_end.slice(0, 5)}"></div>
       <div><label>কত মিনিট পর দেরি</label><input type="number" id="c_g" value="${cfg.grace_min}" min="0" max="120"></div>
+      <div><label>হাজিরা চালু যেদিন থেকে</label><input type="date" id="c_sd" value="${cfg.start_day || ""}"></div>
     </div>
     <button class="btn" id="savecfg" style="margin-top:10px">💾 সেভ</button>
   </div>` : ""}`;
@@ -1410,7 +1412,7 @@ async function viewAttendance(main) {
   main.querySelectorAll("[data-dhol]").forEach(b => b.onclick = async () => { await q(sb.from("pl_att_holidays").delete().eq("day", b.dataset.dhol)); viewAttendance(main); });
   main.querySelector("#savecfg").onclick = async () => {
     const v = (i) => main.querySelector(i).value;
-    try { await q(sb.from("pl_att_config").update({ start_time: v("#c_start"), end_time: v("#c_end"), lunch_start: v("#c_ls"), lunch_end: v("#c_le"), grace_min: Math.max(0, Math.round(+v("#c_g") || 0)) }).eq("id", 1)); await notify("✅ সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
+    try { await q(sb.from("pl_att_config").update({ start_time: v("#c_start"), end_time: v("#c_end"), lunch_start: v("#c_ls"), lunch_end: v("#c_le"), grace_min: Math.max(0, Math.round(+v("#c_g") || 0)), start_day: v("#c_sd") || null }).eq("id", 1)); await notify("✅ সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
   };
 }
 
