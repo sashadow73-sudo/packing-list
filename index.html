@@ -1279,57 +1279,125 @@ async function viewAttendance(main, stGiven) {
     monthDays.forEach(d => { const e = attEval(rowOf(uid, d), cfg, d, H); if (e.st === "ok" || e.st === "late") { present++; work += e.work || 0; } if (e.st === "late") { late++; lateMin += e.late; } if (e.st === "absent") absent++; });
     return { present, late, absent, work, lateMin };
   };
+  const hr = +attT(new Date().toISOString()).slice(0, 2);
+  const greet = hr < 12 ? "শুভ সকাল" : hr < 17 ? "শুভ দুপুর" : "শুভ সন্ধ্যা";
+  const BNd = (n) => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+  const mySum = summ(S.me.id);
+  const todayRows = people.map(p => ({ p, r: rowOf(p.id, today), e: attEval(rowOf(p.id, today), cfg, today, H), dv: devs.find(d => d.user_id === p.id) }));
+  const cnt = (f) => todayRows.filter(f).length;
+  const STC = { ok: ["সময়মতো", "#d1fae5", "#047857"], late: ["দেরি", "#fef3c7", "#b45309"], absent: ["আসেনি", "#fee2e2", "#b91c1c"], wait: ["এখনো আসেনি", "#f1f5f9", "#64748b"], holiday: ["ছুটি", "#e0e7ff", "#4338ca"], off: ["সাপ্তাহিক ছুটি", "#e0e7ff", "#4338ca"], pre: ["—", "#f1f5f9", "#64748b"] };
+  const pill = (e) => { const [t, bg, c] = STC[e.st] || ["—", "#f1f5f9", "#64748b"]; return `<span class="apill" style="background:${bg};color:${c}">${e.st === "late" ? "⏰ দেরি " + minTxt(e.late) : t}</span>`; };
   main.innerHTML = `
   <style>
-    .attbig{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 12px;text-align:center}
-    .attbtn{font:800 20px/1 inherit;padding:20px 34px;border:0;border-radius:18px;background:var(--brand,#0f766e);color:#fff;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.15)}
-    .attbtn:disabled{opacity:.5;cursor:not-allowed}
-    .attnow{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;font-size:15px}
-    .attnow b{font-size:22px;display:block}
-    .attnet{font-size:13.5px;padding:6px 12px;border-radius:99px;background:#ecfdf5;color:#065f46;font-weight:600}
-    .attnet.bad{background:#fef2f2;color:#991b1b}
+    .ahero{position:relative;overflow:hidden;border-radius:24px;padding:24px 26px;margin-bottom:16px;color:#fff;background:linear-gradient(135deg,#0f766e 0%,#0e9f6e 55%,#34d399 100%);box-shadow:0 12px 34px -14px rgba(15,118,110,.6);display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+    .ahero:after{content:"";position:absolute;right:-70px;bottom:-90px;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.08)}
+    .ahero .l{flex:1;min-width:240px;position:relative;z-index:1}
+    .ahero h2{margin:0;font-size:22px;color:#fff} .ahero .sub{opacity:.85;font-size:14px;margin-top:4px}
+    .ahero .clock{font-size:46px;font-weight:800;letter-spacing:-1px;line-height:1;margin:14px 0 12px}
+    .ahero .chips{display:flex;gap:8px;flex-wrap:wrap}
+    .ahero .chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);padding:6px 12px;border-radius:99px;font-size:13px;font-weight:600}
+    .ahero .chip.bad{background:rgba(254,226,226,.95);color:#991b1b;border-color:transparent}
+    .ahero .r{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;margin-left:auto}
+    .abtn{width:150px;height:150px;border-radius:50%;border:0;cursor:pointer;background:#fff;color:#0f766e;font:800 16px/1.3 inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:0 0 0 10px rgba(255,255,255,.18),0 0 0 22px rgba(255,255,255,.08),0 14px 30px rgba(0,0,0,.2);transition:transform .15s}
+    .abtn:hover{transform:scale(1.04)} .abtn:active{transform:scale(.97)} .abtn:disabled{opacity:.7;cursor:wait;transform:none}
+    .abtn .fp{font-size:46px;line-height:1}
+    .abtn.out{color:#c2410c} .abtn.reg{color:#7c3aed}
+    .ahero .hint{font-size:12px;opacity:.85;max-width:220px;text-align:center}
+    .atiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+    .atile{background:#fff;border:1px solid rgba(15,23,42,.07);border-radius:18px;padding:14px 16px;box-shadow:0 8px 24px -18px rgba(15,23,42,.3)}
+    .atile span{font-size:12.5px;color:#64748b;font-weight:600} .atile b{display:block;font-size:24px;margin-top:4px}
+    .apill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+    .asec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px} .asec h2{margin:0}
+    .acount{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+    .acount span{padding:5px 12px;border-radius:99px;font-size:13px;font-weight:700}
+    .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+    .acard{border:1px solid #eef2f7;border-radius:16px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:10px;transition:.15s;border-left:5px solid #cbd5e1}
+    .acard:hover{box-shadow:0 10px 26px -16px rgba(15,23,42,.35);border-color:#cbd5e1}
+    .acard.ok{border-left-color:#10b981} .acard.late{border-left-color:#f59e0b} .acard.absent{border-left-color:#ef4444} .acard.holiday,.acard.off{border-left-color:#818cf8}
+    .acard .top{display:flex;align-items:center;gap:10px}
+    .acard .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#0f766e;color:#fff;font-weight:800;flex:none}
+    .acard .nm{font-weight:700} .acard .of{font-size:12px;color:#64748b}
+    .acard .tm{display:flex;gap:16px;font-size:13px;color:#64748b} .acard .tm b{display:block;font-size:18px;color:#0f172a}
+    .acard .ft{display:flex;align-items:center;gap:6px;font-size:12px;color:#64748b}
+    .acard .ft button{margin-left:auto;border:0;background:#f1f5f9;border-radius:9px;padding:5px 10px;cursor:pointer;font-size:12px}
+    .acard .ft button+button{margin-left:0}
+    .amon{width:100%;border-collapse:separate;border-spacing:0 6px}
+    .amon td{padding:10px 12px;background:#f8fafc;white-space:nowrap} .amon td:first-child{border-radius:12px 0 0 12px} .amon td:last-child{border-radius:0 12px 12px 0}
+    .amon tr{cursor:pointer} .amon tr:hover td,.amon tr.sel td{background:#ecfdf5}
+    .amon .av{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;background:#0f766e;color:#fff;font-weight:700;margin-right:8px;font-size:13px}
+    .amon .mb{height:6px;width:90px;border-radius:9px;background:#e2e8f0;display:inline-block;vertical-align:middle;overflow:hidden;margin-right:6px} .amon .mb i{display:block;height:100%;background:linear-gradient(90deg,#34d399,#10b981)}
+    .amon small{display:block;font-size:11px;color:#94a3b8;font-weight:600}
     .atttab td,.atttab th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-    .atttab .late{color:#b45309;font-weight:600} .atttab .absent{color:#b91c1c;font-weight:600} .atttab .ok{color:#047857}
-    .atttab .holiday,.atttab .off{color:var(--mute)}
+    .atttab .late{color:#b45309;font-weight:600} .atttab .absent{color:#b91c1c;font-weight:600} .atttab .ok{color:#047857} .atttab .holiday,.atttab .off{color:var(--mute)}
+    .aset summary{list-style:none;cursor:pointer;display:flex;align-items:center;font-size:17px;font-weight:700} .aset summary::-webkit-details-marker{display:none}
+    .aset summary:after{content:"✏️ খুলুন";margin-left:auto;font-size:13px;color:#0f766e;background:#ecfdf5;border-radius:99px;padding:6px 14px} .aset[open] summary:after{content:"▲ বন্ধ করুন"}
+    .aset h3{margin:18px 0 8px;font-size:15px}
     .attgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+    .anet{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #eef2f7;border-radius:12px;margin-top:6px;background:#fff} .anet .ip{color:#94a3b8;font-size:12.5px} .anet button{margin-left:auto}
+    @media (max-width:640px){.ahero{padding:18px}.ahero .r{margin:0 auto}.ahero .clock{font-size:38px}.abtn{width:130px;height:130px}}
   </style>
-  <div class="card attbig">
-    <div class="attnow"><div><span class="mute">আজ আসা</span><b>${attT(myRow?.in_at)}</b></div><div><span class="mute">যাওয়া</span><b>${attT(myRow?.out_at)}</b></div><div><span class="mute">অবস্থা</span><b style="font-size:17px">${E.txt}</b></div></div>
-    ${st.loading ? `<span class="attnet" style="background:#f1f5f9;color:#64748b">⏳ নেটওয়ার্ক দেখা হচ্ছে…</span>` : st.err ? `<div class="err">${esc(st.err)}</div>` : `<span class="attnet ${st.office ? "" : "bad"}">${st.office ? "📶 " + esc(st.office) + " — অফিসের Wi-Fi" : "⚠️ অফিসের Wi-Fi-তে নেই — হাজিরা হবে না"}</span>`}
-    ${st.loading ? `<button class="attbtn" disabled>⏳ একটু অপেক্ষা…</button>` : st.hasDevice ? `<button class="attbtn" id="punch">👆 হাজিরা দিন (${nextKind})</button><div class="mute" style="font-size:13px">চাপলে ফোন আঙুল চাইবে। আসা ও যাওয়া — দুইবার দিতে হবে।</div>`
-      : `<button class="attbtn" id="reg">📱 এই ফোন রেজিস্টার করুন</button><div class="mute" style="font-size:13px;max-width:420px">একবারই করতে হবে, নিজের ফোন থেকে। এরপর শুধু এই ফোন থেকেই আপনার হাজিরা দেওয়া যাবে। ফোন বদলালে অ্যাডমিনকে বলুন।</div>`}
-    <div class="mute" style="font-size:12.5px">অফিস ${cfg.start_time.slice(0, 5)}–${cfg.end_time.slice(0, 5)} · লাঞ্চ ${cfg.lunch_start.slice(0, 5)}–${cfg.lunch_end.slice(0, 5)} · ${cfg.grace_min} মিনিট পর দেরি · শুক্রবার ছুটি</div>
+  <div class="ahero">
+    <div class="l">
+      <h2>${greet}, ${esc(nm(S.me))} 👋</h2>
+      <div class="sub">${new Date().toLocaleDateString("bn-BD", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
+      <div class="clock" id="attclock">${BNd(attT(new Date().toISOString()))}</div>
+      <div class="chips">
+        ${st.loading ? `<span class="chip">⏳ নেটওয়ার্ক দেখা হচ্ছে…</span>` : st.err ? `<span class="chip bad">${esc(st.err)}</span>` : st.office ? `<span class="chip">📶 ${esc(st.office)}</span>` : `<span class="chip bad">⚠️ অফিসের Wi-Fi-তে নেই</span>`}
+        <span class="chip">${E.st === "late" ? "⏰ আজ দেরি " + minTxt(E.late) : E.st === "ok" ? "✅ আজ সময়মতো" : E.st === "holiday" || E.st === "off" ? "🎉 আজ ছুটি" : myRow?.in_at ? "✅ এসেছেন" : "🕘 অফিস " + BNd(cfg.start_time.slice(0, 5)) + "-এ শুরু"}</span>
+      </div>
+    </div>
+    <div class="r">
+      ${st.loading ? `<button class="abtn" disabled><span class="fp">⏳</span>একটু অপেক্ষা</button>`
+        : st.hasDevice ? `<button class="abtn ${myRow?.in_at ? "out" : ""}" id="punch"><span class="fp">👆</span>${myRow?.in_at ? "যাওয়ার হাজিরা" : "আসার হাজিরা"}</button><div class="hint">চাপলে ফোন আঙুল চাইবে</div>`
+        : `<button class="abtn reg" id="reg"><span class="fp">📱</span>ফোন রেজিস্টার</button><div class="hint">একবারই, নিজের ফোন থেকে। ফোন বদলালে অ্যাডমিনকে বলুন।</div>`}
+    </div>
+  </div>
+  <div class="atiles">
+    <div class="atile"><span>আজ আসা</span><b>${myRow?.in_at ? BNd(attT(myRow.in_at)) : "—"}</b></div>
+    <div class="atile"><span>আজ যাওয়া</span><b>${myRow?.out_at ? BNd(attT(myRow.out_at)) : "—"}</b></div>
+    <div class="atile"><span>এই মাসে উপস্থিত</span><b>${BNd(mySum.present)} দিন</b></div>
+    <div class="atile"><span>এই মাসে দেরি</span><b style="color:${mySum.late ? "#b45309" : "inherit"}">${BNd(mySum.late)} দিন</b></div>
+    <div class="atile"><span>অফিসের সময়</span><b style="font-size:17px">${BNd(cfg.start_time.slice(0, 5))}–${BNd(cfg.end_time.slice(0, 5))}</b></div>
   </div>
   ${sup ? `
-  <div class="card"><div class="row"><h2 style="margin:0">📋 আজ (${today})</h2></div>
-    <div class="tw"><table class="atttab"><thead><tr><th>নাম</th><th>আসা</th><th>যাওয়া</th><th>অবস্থা</th><th>অফিস</th><th>ফোন</th><th></th></tr></thead><tbody>
-    ${people.map(p => { const r = rowOf(p.id, today), e = attEval(r, cfg, today, H), dv = devs.find(d => d.user_id === p.id);
-      return `<tr><td><b>${esc(nm(p))}</b></td><td>${attT(r?.in_at)}</td><td>${attT(r?.out_at)}</td><td class="${e.st}">${e.txt}${r?.manual ? ` <span class="mute">(হাতে)</span>` : ""}</td><td>${esc(r?.net_label || "")}</td>
-        <td>${dv ? `✅${superU ? ` <button class="btn ghost sm" data-rst="${p.id}" title="নতুন ফোন রেজিস্টার করতে দিন">রিসেট</button>` : ""}` : `<span class="mute">রেজিস্টার হয়নি</span>`}</td>
-        <td>${superU ? `<button class="btn ghost sm" data-man="${p.id}">✏️ হাতে</button>` : ""}</td></tr>`; }).join("")}
-    </tbody></table></div>
+  <div class="card">
+    <div class="asec"><h2>📋 আজকের বোর্ড</h2>
+      <div class="acount"><span style="background:#d1fae5;color:#047857">✅ সময়মতো ${BNd(cnt(x => x.e.st === "ok"))}</span><span style="background:#fef3c7;color:#b45309">⏰ দেরি ${BNd(cnt(x => x.e.st === "late"))}</span><span style="background:#fee2e2;color:#b91c1c">❌ আসেনি ${BNd(cnt(x => x.e.st === "absent"))}</span><span style="background:#f1f5f9;color:#64748b">🕘 বাকি ${BNd(cnt(x => x.e.st === "wait"))}</span></div></div>
+    <div class="agrid">
+    ${todayRows.map(({ p, r, e, dv }) => `<div class="acard ${e.st}">
+      <div class="top"><span class="av">${esc(nm(p).trim().charAt(0).toUpperCase())}</span><div style="min-width:0;flex:1"><div class="nm">${esc(nm(p))}</div><div class="of">${r?.net_label ? "📶 " + esc(r.net_label) : "&nbsp;"}${r?.manual ? " · হাতে" : ""}</div></div>${pill(e)}</div>
+      <div class="tm"><div>আসা<b>${r?.in_at ? BNd(attT(r.in_at)) : "—"}</b></div><div>যাওয়া<b>${r?.out_at ? BNd(attT(r.out_at)) : "—"}</b></div>${e.work ? `<div>কাজ<b>${minTxt(e.work)}</b></div>` : ""}</div>
+      <div class="ft">${dv ? "📱 ফোন রেজিস্টার করা" : "⚠️ ফোন রেজিস্টার হয়নি"}${superU ? `${dv ? `<button data-rst="${p.id}" title="নতুন ফোন রেজিস্টার করতে দিন">রিসেট</button>` : `<span style="margin-left:auto"></span>`}<button data-man="${p.id}">✏️ হাতে</button>` : ""}</div>
+    </div>`).join("")}
+    </div>
     <div id="manbox"></div>
   </div>` : ""}
-  <div class="card"><div class="row"><h2 style="margin:0">📅 মাসের হিসাব</h2><span class="sp"></span><input type="month" id="am" value="${S.attMonth}" style="width:auto"></div>
-    ${sup ? `<div class="tw"><table class="atttab"><thead><tr><th>নাম</th><th>উপস্থিত</th><th>দেরি</th><th>মোট দেরি</th><th>অনুপস্থিত</th><th>মোট কাজ</th></tr></thead><tbody>
-      ${people.map(p => { const s = summ(p.id); return `<tr data-who="${p.id}" style="cursor:pointer"><td><b>${esc(nm(p))}</b></td><td>${s.present} দিন</td><td class="${s.late ? "late" : ""}">${s.late} দিন</td><td>${s.lateMin ? minTxt(s.lateMin) : "—"}</td><td class="${s.absent ? "absent" : ""}">${s.absent} দিন</td><td>${minTxt(s.work)}</td></tr>`; }).join("")}
-      </tbody></table></div><p class="mute" style="font-size:12.5px">নামের উপর চাপলে ওই জনের প্রতিদিনের হিসাব নিচে আসবে।</p>` : ""}
+  <div class="card">
+    <div class="asec"><h2>📅 মাসের হিসাব</h2><span class="sp"></span><input type="month" id="am" value="${S.attMonth}" style="width:auto"></div>
+    ${sup ? `<div class="tw"><table class="amon"><tbody>
+      ${people.map(p => { const s2 = summ(p.id), tot = s2.present + s2.absent, pc = tot ? Math.round(s2.present / tot * 100) : 0; return `<tr data-who="${p.id}">
+        <td><span class="av">${esc(nm(p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(p))}</b></td>
+        <td><small>উপস্থিত</small><span class="mb"><i style="width:${pc}%"></i></span>${BNd(s2.present)} দিন</td>
+        <td><small>দেরি</small><span style="color:${s2.late ? "#b45309" : "inherit"};font-weight:700">${BNd(s2.late)} দিন</span>${s2.lateMin ? ` <span class="mute" style="font-size:12px">(${minTxt(s2.lateMin)})</span>` : ""}</td>
+        <td><small>আসেনি</small><span style="color:${s2.absent ? "#b91c1c" : "inherit"};font-weight:700">${BNd(s2.absent)} দিন</span></td>
+        <td><small>মোট কাজ</small><b>${minTxt(s2.work)}</b></td></tr>`; }).join("")}
+      </tbody></table></div><p class="mute" style="font-size:12.5px;margin:4px 0 0">নামের উপর চাপলে ওই জনের প্রতিদিনের হিসাব নিচে আসবে।</p>` : ""}
     <div id="daylist"></div>
   </div>
   ${superU ? `
-  <div class="card"><h2 style="margin:0 0 8px">📶 অফিসের নেটওয়ার্ক</h2>
-    <p class="mute" style="margin:0 0 10px">অফিসের প্রতিটা Wi-Fi-তে ঢুকে একবার করে "যোগ করুন" চাপুন। এখন আপনার নেটওয়ার্ক: <b>${esc(st.ip || "?")}</b> ${st.office ? `(✅ ${esc(st.office)})` : "(যোগ করা নেই)"}</p>
+  <details class="card aset" ${S.attSetOpen ? "open" : ""} id="attset">
+    <summary>⚙️ সেটিংস — নেটওয়ার্ক, ছুটি, অফিসের সময়</summary>
+    <h3>📶 অফিসের নেটওয়ার্ক</h3>
+    <p class="mute" style="margin:0 0 10px;font-size:13px">অফিসের প্রতিটা Wi-Fi-তে ঢুকে একবার করে "যোগ করুন" চাপুন। এখন আপনার নেটওয়ার্ক: <b>${esc(st.ip || "?")}</b> ${st.office ? `(✅ ${esc(st.office)})` : "(যোগ করা নেই)"}</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><input id="nlabel" placeholder="যেমন: নবাবপুর Wi-Fi 1" style="max-width:240px"><button class="btn" id="addnet">➕ এই নেটওয়ার্ক অফিসের — যোগ করুন</button></div>
-    ${nets.length ? `<div class="tw" style="margin-top:10px"><table class="atttab"><tbody>${nets.map(n => `<tr><td><b>${esc(n.label)}</b></td><td class="mute">${esc(n.ip)}</td><td><button class="btn ghost sm" data-dnet="${n.id}">মুছুন</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="warnbox" style="margin-top:10px">এখনো কোনো নেটওয়ার্ক যোগ করা হয়নি — যোগ না করা পর্যন্ত কেউ হাজিরা দিতে পারবে না।</div>`}
-    ${unk.length ? `<h3 style="margin:14px 0 6px;font-size:15px">⚠️ অচেনা নেটওয়ার্ক থেকে চেষ্টা</h3><p class="mute" style="margin:0 0 6px;font-size:12.5px">অফিসের লাইনের IP বদলালে এখানে আসবে। অফিসের হলে যোগ করুন।</p>
-      <div class="tw"><table class="atttab"><tbody>${unk.map(x => { const p = people.find(pp => pp.id === x.last_user); return `<tr><td>${esc(x.ip)}</td><td class="mute">${p ? esc(nm(p)) : ""} · ${x.tries} বার · ${new Date(x.last_seen).toLocaleString("en-GB", { timeZone: ATT_TZ, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td><button class="btn ghost sm" data-unk="${esc(x.ip)}">অফিসের — যোগ</button> <button class="btn ghost sm" data-unkx="${esc(x.ip)}">বাদ</button></td></tr>`; }).join("")}</tbody></table></div>` : ""}
-  </div>
-  <div class="card"><h2 style="margin:0 0 8px">🎉 ছুটির দিন</h2>
-    <p class="mute" style="margin:0 0 10px">শুক্রবার এমনিতেই ছুটি। অন্য কোনো দিন অফিস ছুটি দিলে এখানে যোগ করুন — সেদিন কেউ "আসেনি" ধরা হবে না।</p>
+    ${nets.length ? nets.map(n => `<div class="anet"><span>📶</span><b>${esc(n.label)}</b><span class="ip">${esc(n.ip)}</span><button class="btn ghost sm" data-dnet="${n.id}">মুছুন</button></div>`).join("") : `<div class="warnbox" style="margin-top:10px">এখনো কোনো নেটওয়ার্ক যোগ করা হয়নি — যোগ না করা পর্যন্ত কেউ হাজিরা দিতে পারবে না।</div>`}
+    ${unk.length ? `<h3>⚠️ অচেনা নেটওয়ার্ক থেকে চেষ্টা</h3><p class="mute" style="margin:0 0 6px;font-size:12.5px">অফিসের লাইনের IP বদলালে এখানে আসবে। অফিসের হলে যোগ করুন।</p>
+      ${unk.map(x => { const p = people.find(pp => pp.id === x.last_user); return `<div class="anet"><span>❓</span><b>${esc(x.ip)}</b><span class="ip">${p ? esc(nm(p)) : ""} · ${x.tries} বার · ${new Date(x.last_seen).toLocaleString("en-GB", { timeZone: ATT_TZ, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span><button class="btn ghost sm" data-unk="${esc(x.ip)}">অফিসের — যোগ</button><button class="btn ghost sm" data-unkx="${esc(x.ip)}" style="margin-left:0">বাদ</button></div>`; }).join("")}` : ""}
+    <h3>🎉 ছুটির দিন</h3>
+    <p class="mute" style="margin:0 0 10px;font-size:13px">শুক্রবার এমনিতেই ছুটি। অন্য কোনো দিন অফিস ছুটি দিলে এখানে যোগ করুন — সেদিন কেউ "আসেনি" ধরা হবে না।</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><input type="date" id="hday" style="width:auto"><input id="hnote" placeholder="কারণ (যেমন: বিজয় দিবস)" style="max-width:240px"><button class="btn" id="addhol">➕ ছুটি যোগ</button></div>
-    ${hols.filter(h => h.day >= today.slice(0, 4) + "-01-01").length ? `<div class="tw" style="margin-top:10px"><table class="atttab"><tbody>${hols.filter(h => h.day >= today.slice(0, 4) + "-01-01").map(h => `<tr><td><b>${h.day}</b></td><td>${esc(h.note)}</td><td><button class="btn ghost sm" data-dhol="${h.day}">মুছুন</button></td></tr>`).join("")}</tbody></table></div>` : ""}
-  </div>
-  <div class="card"><h2 style="margin:0 0 8px">⏰ অফিসের সময়</h2>
+    ${hols.filter(h => h.day >= today.slice(0, 4) + "-01-01").map(h => `<div class="anet"><span>🎉</span><b>${h.day}</b><span class="ip">${esc(h.note)}</span><button class="btn ghost sm" data-dhol="${h.day}">মুছুন</button></div>`).join("")}
+    <h3>⏰ অফিসের সময়</h3>
     <div class="attgrid">
       <div><label>শুরু</label><input type="time" id="c_start" value="${cfg.start_time.slice(0, 5)}"></div>
       <div><label>শেষ</label><input type="time" id="c_end" value="${cfg.end_time.slice(0, 5)}"></div>
@@ -1339,8 +1407,10 @@ async function viewAttendance(main, stGiven) {
       <div><label>হাজিরা চালু যেদিন থেকে</label><input type="date" id="c_sd" value="${cfg.start_day || ""}"></div>
     </div>
     <button class="btn" id="savecfg" style="margin-top:10px">💾 সেভ</button>
-  </div>` : ""}`;
-
+  </details>` : ""}`;
+  // ঘড়ি চলতে থাকে
+  clearInterval(S.attClock); S.attClock = setInterval(() => { const c = document.getElementById("attclock"); if (!c) return clearInterval(S.attClock); c.textContent = BNd(attT(new Date().toISOString())); }, 15000);
+  const asd = main.querySelector("#attset"); if (asd) asd.ontoggle = () => { S.attSetOpen = asd.open; };
   // প্রতিদিনের হিসাব (কর্মচারী: নিজের; অ্যাডমিন: নাম বাছলে)
   const drawDays = (uid) => {
     const p = people.find(x => x.id === uid) || S.me;
