@@ -1418,7 +1418,7 @@ async function viewAttendance(main) {
 
 // ---------- দৈনিক কাজ ----------
 // প্রত্যেকের আলাদা কাজের ঘর (pl_work_items) — অ্যাডমিন টার্গেট ও নম্বর বসান; কর্মচারী শুধু আজকের কাজ জমা দেয়
-const WK_KIND = { links: "🔗 পোস্টের লিংক", ids: "🧾 অর্ডার নম্বর", count: "🔢 সংখ্যা / টাকা", photos: "📷 ছবি আপলোড", check: "☑️ হয়েছে / হয়নি" };
+const WK_KIND = { links: "🔗 পোস্টের লিংক", ids: "🧾 অর্ডার নম্বর", count: "🔢 সংখ্যা / টাকা", photos: "📷 ছবি আপলোড", check: "☑️ হয়েছে / হয়নি", team: "👥 দলের লক্ষ্য (টাকা)" };
 const WK_PF = { fb: "Facebook", ig: "Instagram", yt: "YouTube", tt: "TikTok" };
 const WK_PFI = { fb: "🟦", ig: "🟪", yt: "🟥", tt: "⬛", web: "🌐", id: "🧾" };
 const WK_TPL = {
@@ -1430,7 +1430,7 @@ const WK_TPL = {
     ["লাইভ (লিংক)", "links", [], 2, 15, "week"]],
   orders: [
     ["ওয়েবসাইট অর্ডার — দলের (শুধু হিসাব)", "count", [], 5, 0, "day"], ["পেজের অর্ডার — দিনে (অর্ডার নম্বর)", "ids", [], 20, 25, "day"],
-    ["পেজের অর্ডার — রাত ৬–১২টা (অর্ডার নম্বর)", "ids", [], 10, 15, "day"], ["অর্ডারের মোট টাকা", "count", [], 60000, 20, "day"],
+    ["পেজের অর্ডার — রাত ৬–১২টা (অর্ডার নম্বর)", "ids", [], 10, 15, "day"], ["দলের মোট অর্ডারের টাকা (ওয়েবসাইটসহ)", "team", [], 80000, 30, "day", "zapai-orders"],
     ["রিভিউ নেওয়া", "count", [], 2, 10, "day"]],
 };
 function wkPlatform(host) {
@@ -1486,10 +1486,29 @@ async function viewWork(main) {
     q(sb.from("pl_work_photos").select("*").in("user_id", uids).gte("day", qFrom).lte("day", qTo).order("created_at")),
     q(sb.from("pl_att_days").select("*").in("user_id", uids).gte("day", mFrom).lte("day", mTo)),
   ]);
-  const doneOn = (it, d) => it.kind === "links" || it.kind === "ids" ? links.filter(l => l.item_id === it.id && l.day === d).length
+  const teamKeys = [...new Set(items.filter(i => i.kind === "team" && i.team).map(i => i.team))];
+  const teamRows = teamKeys.length ? await q(sb.from("pl_work_team").select("*").in("team", teamKeys).gte("day", qFrom).lte("day", qTo)) : [];
+  const teamRow = (it, d) => teamRows.find(r => r.team === it.team && r.day === d);
+  const tgtOn = (it, d) => it.kind === "team" ? num(teamRow(it, d)?.target ?? it.target) : num(it.target);
+  const doneOn = (it, d) => it.kind === "team" ? num(teamRow(it, d)?.value) : it.kind === "links" || it.kind === "ids" ? links.filter(l => l.item_id === it.id && l.day === d).length
     : it.kind === "photos" ? photos.filter(f => f.item_id === it.id && f.day === d).length
     : num(ents.find(e => e.item_id === it.id && e.day === d)?.value);
   const doneWeek = (it, d) => { const s = wkWeekStart(d); let t = 0; for (let i = 0; i < 7; i++) t += doneOn(it, wkAddDays(s, i)); return t; };
+  // দলের লক্ষ্যে ঘাটতি পরের দিনের বাড়তি দিয়ে পূরণ হয় (মাসের ভেতরে, সবচেয়ে কাছের আগের দিন আগে)
+  const effMemo = {};
+  const teamEff = (it) => effMemo[it.id] || (effMemo[it.id] = (() => {
+    const E = {}, gaps = [];
+    for (let k = 1; k <= mEnd; k++) {
+      const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (!workDay(d)) continue;
+      const v = doneOn(it, d), t = tgtOn(it, d);
+      E[d] = { val: v, tgt: t, eff: Math.min(v, t), filled: 0 };
+      let extra = Math.max(0, v - t);
+      for (const g of [...gaps].reverse()) { if (!extra) break; const need = E[g].tgt - E[g].eff; const put = Math.min(need, extra); E[g].eff += put; E[g].filled += put; extra -= put; }
+      if (E[d].eff < t) gaps.push(d);
+      for (let j = gaps.length - 1; j >= 0; j--) if (E[gaps[j]].eff >= E[gaps[j]].tgt) gaps.splice(j, 1);
+    }
+    return E;
+  })());
   // মাসের নম্বর: দিনের কাজ প্রতিটা কাজের দিনে, সপ্তাহের কাজ প্রতি সপ্তাহে একবার
   const score = (uid) => {
     const its = items.filter(i => i.user_id === uid && i.active);
@@ -1498,7 +1517,7 @@ async function viewWork(main) {
     for (let k = 1; k <= mEnd; k++) {
       const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break;
       if (!workDay(d)) continue;
-      its.filter(i => i.period === "day").forEach(i => { possible += i.points; earned += i.points * Math.min(1, doneOn(i, d) / (num(i.target) || 1)); });
+      its.filter(i => i.period === "day").forEach(i => { possible += i.points; const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1); earned += i.points * Math.min(1, r); });
       weeks.add(wkWeekStart(d));
     }
     weeks.forEach(w => its.filter(i => i.period === "week").forEach(i => { possible += i.points; earned += i.points * Math.min(1, doneWeek(i, w) / (num(i.target) || 1)); }));
@@ -1558,10 +1577,10 @@ async function viewWork(main) {
   ${adm ? `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">⚙️ কাজের ঘর সাজান — ${esc(nm(people.find(p => p.id === who)))}</h2><span class="sp"></span>
       <button class="btn ghost sm" data-tpl="social">+ সোশ্যাল মিডিয়ার ঘর</button><button class="btn ghost sm" data-tpl="orders">+ অর্ডারের ঘর</button><button class="btn sm" id="wkadd">+ নতুন ঘর</button></div>
     <p class="mute" style="font-size:12.5px;margin:6px 0 10px">টার্গেট আর নম্বর বদলে "সেভ" চাপুন। প্ল্যাটফর্ম দিলে শুধু সেই সাইটের লিংক নেবে। "সপ্তাহে" = শনি–বৃহস্পতি মিলিয়ে টার্গেট (যেমন লাইভ সপ্তাহে ২টা)। নম্বর ০ দিলে ঘরটা শুধু হিসাবের জন্য — যেমন ওয়েবসাইটের অর্ডার, যা কারও একার নামে যায় না।</p>
-    <div class="tw"><table class="wkit"><thead><tr><th>কাজ</th><th>ধরন</th><th>প্ল্যাটফর্ম</th><th>টার্গেট</th><th>কখন</th><th>নম্বর</th><th>চালু</th><th></th></tr></thead><tbody id="wkitems">
+    <div class="tw"><table class="wkit"><thead><tr><th>কাজ</th><th>ধরন</th><th>প্ল্যাটফর্ম / দল</th><th>টার্গেট</th><th>কখন</th><th>নম্বর</th><th>চালু</th><th></th></tr></thead><tbody id="wkitems">
       ${myItems.map(i => `<tr data-it="${i.id}"><td><input data-f="title" value="${esc(i.title)}" style="min-width:200px"></td>
         <td><select data-f="kind">${Object.entries(WK_KIND).map(([k, v]) => `<option value="${k}" ${i.kind === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
-        <td><select data-f="platforms"><option value="">যেকোনো</option>${Object.entries(WK_PF).map(([k, v]) => `<option value="${k}" ${(i.platforms || [])[0] === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
+        <td><select data-f="platforms"><option value="">যেকোনো</option>${Object.entries(WK_PF).map(([k, v]) => `<option value="${k}" ${(i.platforms || [])[0] === k ? "selected" : ""}>${v}</option>`).join("")}</select>${i.kind === "team" ? `<input data-f="team" value="${esc(i.team || "")}" placeholder="দলের নাম" title="একই দলের নাম দিলে সবার ঘরে একই অঙ্ক" style="width:120px;margin-top:4px">` : ""}</td>
         <td><input data-f="target" type="number" min="0" value="${num(i.target)}" style="width:100px"></td>
         <td><select data-f="period"><option value="day" ${i.period === "day" ? "selected" : ""}>দিনে</option><option value="week" ${i.period === "week" ? "selected" : ""}>সপ্তাহে</option></select></td>
         <td><input data-f="points" type="number" min="0" value="${i.points}" style="width:70px"></td>
@@ -1575,8 +1594,8 @@ async function viewWork(main) {
   const dayPhotos = photos.filter(f => f.user_id === who && f.day === S.wkDay);
   if (dayPhotos.length) { try { const { data } = await sb.storage.from("work-photos").createSignedUrls(dayPhotos.map(f => f.path), 3600); (data || []).forEach(x => signed[x.path] = x.signedUrl); } catch {} }
   myItems.filter(i => i.active).forEach(it => {
-    const d = it.period === "week" ? doneWeek(it, S.wkDay) : doneOn(it, S.wkDay), tg = num(it.target) || 1, pct = Math.min(100, Math.round(d / tg * 100));
-    const isMoney = it.kind === "count" && tg >= 1000;
+    const d = it.period === "week" ? doneWeek(it, S.wkDay) : doneOn(it, S.wkDay), tg = tgtOn(it, S.wkDay) || 1, pct = Math.min(100, Math.round(d / tg * 100));
+    const isMoney = it.kind === "team" || (it.kind === "count" && tg >= 1000);
     const el = document.createElement("div"); el.className = "wkcard";
     const pfTxt = (it.platforms || []).length ? " · " + it.platforms.map(p => WK_PF[p]).join(", ") : "";
     el.innerHTML = `<div class="wkhd"><b>${esc(it.title)}</b><span class="mute" style="font-size:12.5px">${WK_KIND[it.kind]}${pfTxt}${it.period === "week" ? " · এই সপ্তাহে" : ""} · ${it.points ? it.points + " নম্বর" : "শুধু হিসাব — নম্বরে গোনা হয় না"}</span>
@@ -1607,6 +1626,20 @@ async function viewWork(main) {
         viewWork(main);
       };
       body.querySelectorAll("[data-dl]").forEach(b => b.onclick = async () => { await q(sb.from("pl_work_links").delete().eq("id", b.dataset.dl)); viewWork(main); });
+    } else if (it.kind === "team") {
+      const r = teamRow(it, S.wkDay), mates = items.filter(i => i.team === it.team && i.active).map(i => nm(people.find(p => p.id === i.user_id) || (i.user_id === S.me.id ? S.me : null))).filter(Boolean);
+      const by = r?.updated_by ? nm(people.find(p => p.id === r.updated_by) || (r.updated_by === S.me.id ? S.me : null)) : "";
+      const EE = teamEff(it), me = EE[S.wkDay], tk = (v) => "৳" + Math.round(v).toLocaleString("en-IN");
+      const mT = Object.values(EE).reduce((a, x) => a + x.tgt, 0), mV = Object.values(EE).reduce((a, x) => a + x.val, 0);
+      const info = [me && me.val < me.tgt ? (me.filled ? `ঘাটতি ${tk(me.tgt - me.val)} — পরের দিনের বাড়তি থেকে ${tk(me.filled)} পূরণ হয়েছে${me.eff < me.tgt ? `, বাকি ${tk(me.tgt - me.eff)}` : " ✅"}` : `ঘাটতি ${tk(me.tgt - me.val)} — পরের দিন বাড়তি অর্ডার নিলে পূরণ হবে`) : "",
+        me && me.val > me.tgt ? `বাড়তি ${tk(me.val - me.tgt)} — আগের ঘাটতি থাকলে সেখানে গেছে` : "",
+        `এই মাসে মোট: ${tk(mV)} / লক্ষ্য ${tk(mT)}`].filter(Boolean);
+      body.innerHTML = `<div style="font-size:13px;margin-bottom:6px;color:#713f12">${info.map(x => "• " + x).join("<br>")}</div><div class="mute" style="font-size:12.5px;margin-bottom:6px">দলের যৌথ লক্ষ্য — ${esc(mates.join(", ") || "দল")} সবার ঘরে একই অঙ্ক। লক্ষ্য পূরণ হলে সবাই পুরো নম্বর পাবে। ${by ? `শেষ লিখেছেন: <b>${esc(by)}</b>` : ""}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><input type="number" min="0" data-tv value="${r?.value ?? ""}" placeholder="আজ দলের মোট অর্ডারের টাকা" style="max-width:220px" ${canEdit ? "" : "disabled"}>${canEdit ? `<button class="btn" data-ts>সেভ</button>` : ""}
+        ${adm ? `<span class="mute" style="margin-left:8px">আজকের লক্ষ্য ৳</span><input type="number" min="0" data-tt value="${tg}" style="max-width:130px"><button class="btn ghost" data-tts>লক্ষ্য সেভ</button>` : ""}</div>`;
+      const up = async (patch) => { await q(sb.from("pl_work_team").upsert({ team: it.team, day: S.wkDay, value: r?.value ?? null, target: r?.target ?? null, ...patch, updated_at: new Date().toISOString() })); viewWork(main); };
+      const ts = body.querySelector("[data-ts]"); if (ts) ts.onclick = () => up({ value: Math.max(0, num(body.querySelector("[data-tv]").value)), updated_by: S.me.id }).catch(e => notify(e.message));
+      const tts = body.querySelector("[data-tts]"); if (tts) tts.onclick = () => up({ target: Math.max(0, num(body.querySelector("[data-tt]").value)) }).catch(e => notify(e.message));
     } else if (it.kind === "photos") {
       const mine = dayPhotos.filter(f => f.item_id === it.id);
       body.innerHTML = `<div class="wkph">${mine.map(f => `<span><a href="${signed[f.path] || "#"}" target="_blank"><img src="${signed[f.path] || ""}" alt=""></a>${canEdit ? `<button class="x" data-dp="${f.id}" data-path="${esc(f.path)}">×</button>` : ""}</span>`).join("")}</div>
@@ -1658,13 +1691,13 @@ async function viewWork(main) {
   main.querySelectorAll("[data-tpl]").forEach(b => b.onclick = async () => {
     const T = WK_TPL[b.dataset.tpl], base = nextPos();
     if (!await ask(`${T.length}টা কাজের ঘর যোগ হবে (টার্গেট নমুনা — পরে বদলে দেবেন)। যোগ করবেন?`)) return;
-    await q(sb.from("pl_work_items").insert(T.map(([title, kind, platforms, target, points, period], k) => ({ user_id: who, title, kind, platforms, target, points, period, position: base + k }))));
+    await q(sb.from("pl_work_items").insert(T.map(([title, kind, platforms, target, points, period, team], k) => ({ user_id: who, title, kind, platforms, target, points, period, team: team || null, position: base + k }))));
     viewWork(main);
   });
   main.querySelectorAll("#wkitems tr[data-it]").forEach(tr => {
     const id = tr.dataset.it, f = (k) => tr.querySelector(`[data-f="${k}"]`);
     tr.querySelector("[data-save]").onclick = async () => {
-      try { await q(sb.from("pl_work_items").update({ title: f("title").value.trim() || "কাজ", kind: f("kind").value, platforms: f("platforms").value ? [f("platforms").value] : [], target: Math.max(0, num(f("target").value)), period: f("period").value, points: Math.max(0, Math.round(num(f("points").value))), active: f("active").checked }).eq("id", id)); viewWork(main); } catch (e) { notify(e.message); }
+      try { await q(sb.from("pl_work_items").update({ title: f("title").value.trim() || "কাজ", kind: f("kind").value, platforms: f("platforms").value ? [f("platforms").value] : [], target: Math.max(0, num(f("target").value)), period: f("period").value, points: Math.max(0, Math.round(num(f("points").value))), active: f("active").checked, ...(f("kind").value === "team" ? { team: (f("team")?.value || "").trim() || "team-" + who.slice(0, 6) } : {}) }).eq("id", id)); viewWork(main); } catch (e) { notify(e.message); }
     };
     tr.querySelector("[data-up]").onclick = async () => {
       const k = myItems.findIndex(i => i.id === id); if (k <= 0) return;
