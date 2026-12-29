@@ -1471,8 +1471,8 @@ async function viewWork(main) {
   const [cfg, hols] = await Promise.all([q(sb.from("pl_att_config").select("*").eq("id", 1).single()), q(sb.from("pl_att_holidays").select("*"))]);
   const H = Object.fromEntries(hols.map(h => [h.day, h.note || " "]));
   const people = adm ? await q(sb.from("pl_profiles").select("id,full_name,employee_id,role,brand,active").eq("active", true).order("full_name")) : [S.me];
-  if (!S.wkWho || !people.some(p => p.id === S.wkWho)) S.wkWho = adm ? (people.find(p => p.id !== S.me.id) || people[0]).id : S.me.id;
-  const who = adm ? S.wkWho : S.me.id;
+  if (!S.wkWho || !people.some(p => p.id === S.wkWho)) { S.wkWho = adm ? (people.find(p => p.id !== S.me.id) || people[0]).id : S.me.id; S.wkAuto = true; }
+  let who = adm ? S.wkWho : S.me.id;
   const nm = (p) => p ? (p.full_name || p.employee_id) : "";
   const workDay = (d) => !H[d] && !(cfg.weekly_off || []).includes(new Date(d + "T12:00:00").getDay()) && (!cfg.start_day || d >= cfg.start_day);
   // মাসের সব ডাটা (র‍্যাংকিং + নির্বাচিত দিন)
@@ -1486,6 +1486,9 @@ async function viewWork(main) {
     q(sb.from("pl_work_photos").select("*").in("user_id", uids).gte("day", qFrom).lte("day", qTo).order("created_at")),
     q(sb.from("pl_att_days").select("*").in("user_id", uids).gte("day", mFrom).lte("day", mTo)),
   ]);
+  // প্রথমবার এমন কাউকে দেখাও যার কাজের ঘর আছে
+  if (adm && S.wkAuto && !items.some(i => i.user_id === who)) { const f = people.find(p => items.some(i => i.user_id === p.id)); if (f) { who = S.wkWho = f.id; } }
+  S.wkAuto = false;
   const teamKeys = [...new Set(items.filter(i => i.kind === "team" && i.team).map(i => i.team))];
   const teamRows = teamKeys.length ? await q(sb.from("pl_work_team").select("*").in("team", teamKeys).gte("day", qFrom).lte("day", qTo)) : [];
   const teamRow = (it, d) => teamRows.find(r => r.team === it.team && r.day === d);
@@ -1615,7 +1618,7 @@ async function viewWork(main) {
       <h2>${adm ? esc(nm(whoP)) + "-এর কাজ" : "আজকের কাজ"}</h2>
       <div class="sub">${dLabel}${adm ? "" : " · " + esc(nm(S.me))}</div>
       <div class="chips"><span class="chip">🏆 এই মাসে ${monthTotal(who) == null ? "—" : BN(monthTotal(who)) + " নম্বর"}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা</span>` : ""}</div>
-      ${adm ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><select id="wkwho">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select><input type="date" id="wkd" value="${S.wkDay}" max="${today}"></div>` : `<input type="date" id="wkd" value="${S.wkDay}" style="display:none">`}
+      ${adm ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><select id="wkwho" style="width:auto;min-width:160px">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select><input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto"></div>` : `<input type="date" id="wkd" value="${S.wkDay}" style="display:none">`}
     </div>
     <div class="wkring" id="wkring"><div><b id="wkringv">০%</b><small>আজ</small></div></div>
   </div>
@@ -1765,7 +1768,7 @@ async function viewWork(main) {
   main.querySelector("#wkd").onchange = (e) => { S.wkDay = e.target.value > today ? today : (e.target.value || today); viewWork(main); };
   if (!adm) return;
   main.querySelector("#wkm").onchange = (e) => { S.wkMonth = e.target.value || today.slice(0, 7); viewWork(main); };
-  main.querySelector("#wkwho").onchange = (e) => { S.wkWho = e.target.value; viewWork(main); };
+  main.querySelector("#wkwho").onchange = (e) => { S.wkWho = e.target.value; S.wkAuto = false; viewWork(main); };
   main.querySelectorAll("[data-pick]").forEach(tr => tr.onclick = () => { S.wkWho = tr.dataset.pick; viewWork(main); });
   // ---- কাজের ঘর সাজানো ----
   const nextPos = () => myItems.reduce((a, i) => Math.max(a, i.position), 0) + 1;
