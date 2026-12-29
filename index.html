@@ -1247,20 +1247,22 @@ function attEval(row, cfg, dayStr, holidays) {
 }
 async function viewAttendance(main) {
   const sup = isAdmin(), superU = isSuper();
-  const [cfg, hols, st] = await Promise.all([
-    q(sb.from("pl_att_config").select("*").eq("id", 1).single()),
-    q(sb.from("pl_att_holidays").select("*").order("day")),
-    fn("pl-attendance", { action: "status" }).catch(e => ({ err: e.message })),
-  ]);
-  const H = Object.fromEntries(hols.map(h => [h.day, h.note || " "]));
   const today = attDay();
   S.attMonth = S.attMonth || today.slice(0, 7);
   const mFrom = S.attMonth + "-01", mEnd = new Date(+S.attMonth.slice(0, 4), +S.attMonth.slice(5, 7), 0).getDate(), mTo = S.attMonth + "-" + String(mEnd).padStart(2, "0");
-  const days = await q(sb.from("pl_att_days").select("*").gte("day", mFrom).lte("day", mTo));
-  const people = sup ? await q(sb.from("pl_profiles").select("id,full_name,employee_id,role,brand,active").eq("active", true).order("full_name")) : [S.me];
-  const devs = sup ? await q(sb.from("pl_att_devices").select("user_id,created_at")) : [];
-  const nets = superU ? await q(sb.from("pl_att_networks").select("*").order("created_at")) : [];
-  const unk = superU ? await q(sb.from("pl_att_unknown").select("*").order("last_seen", { ascending: false }).limit(10)) : [];
+  // সব একসাথে আনা — আগে একটার পর একটা আসত, তাই পাতা দেরিতে খুলত
+  const none = Promise.resolve([]);
+  const [cfg, hols, st, days, people, devs, nets, unk] = await Promise.all([
+    q(sb.from("pl_att_config").select("*").eq("id", 1).single()),
+    q(sb.from("pl_att_holidays").select("*").order("day")),
+    fn("pl-attendance", { action: "status" }).catch(e => ({ err: e.message })),
+    q(sb.from("pl_att_days").select("*").gte("day", mFrom).lte("day", mTo)),
+    sup ? q(sb.from("pl_profiles").select("id,full_name,employee_id,role,brand,active").eq("active", true).order("full_name")) : Promise.resolve([S.me]),
+    sup ? q(sb.from("pl_att_devices").select("user_id,created_at")) : none,
+    superU ? q(sb.from("pl_att_networks").select("*").order("created_at")) : none,
+    superU ? q(sb.from("pl_att_unknown").select("*").order("last_seen", { ascending: false }).limit(10)) : none,
+  ]);
+  const H = Object.fromEntries(hols.map(h => [h.day, h.note || " "]));
   const nm = (p) => p.full_name || p.employee_id;
   const rowOf = (uid, d) => days.find(x => x.user_id === uid && x.day === d);
   const myRow = st.day || rowOf(S.me.id, today);
