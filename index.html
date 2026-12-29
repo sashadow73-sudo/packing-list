@@ -1412,7 +1412,7 @@ async function viewAttendance(main) {
   main.querySelectorAll("[data-dhol]").forEach(b => b.onclick = async () => { await q(sb.from("pl_att_holidays").delete().eq("day", b.dataset.dhol)); viewAttendance(main); });
   main.querySelector("#savecfg").onclick = async () => {
     const v = (i) => main.querySelector(i).value;
-    try { await q(sb.from("pl_att_config").update({ start_time: v("#c_start"), end_time: v("#c_end"), lunch_start: v("#c_ls"), lunch_end: v("#c_le"), grace_min: Math.max(0, Math.round(+v("#c_g") || 0)), start_day: v("#c_sd") || null }).eq("id", 1)); await notify("✅ সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
+    try { await q(sb.from("pl_att_config").update({ start_time: v("#c_start"), end_time: v("#c_end"), lunch_start: v("#c_ls"), lunch_end: v("#c_le"), grace_min: Math.max(0, Math.round(+v("#c_g") || 0)), start_day: v("#c_sd") || cfg.start_day }).eq("id", 1)); await notify("✅ সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
   };
 }
 
