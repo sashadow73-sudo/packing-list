@@ -1571,7 +1571,8 @@ async function viewWork(main) {
     .wkring b{position:relative;font-size:24px;line-height:1} .wkring small{position:relative;display:block;font-size:11px;opacity:.85;text-align:center}
     .wkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
     .wkc{background:#fff;border:1px solid rgba(15,23,42,.07);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -16px rgba(15,23,42,.18);transition:transform .15s,box-shadow .15s;display:flex;flex-direction:column;gap:12px}
-    .wkc:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(15,23,42,.05),0 14px 30px -16px rgba(15,23,42,.25)}
+    .wkc:hover,.wkc:focus-within{transform:translateY(-2px);border-color:#5eead4;background:#f0fdfa;box-shadow:0 2px 4px rgba(15,23,42,.05),0 14px 30px -16px rgba(15,118,110,.4)}
+    .wkc.wkteam:hover,.wkc.wkteam:focus-within{background:linear-gradient(135deg,#fff7ed,#fed7aa);border-color:#fdba74}
     .wkc.done{border-color:#a7f3d0;background:linear-gradient(180deg,#f0fdf4,#fff 60%)}
     .wkc.wide{grid-column:1/-1}
     .wkgh{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:10px 2px -2px;padding-bottom:8px;border-bottom:2px solid #eef2f7}
@@ -1614,7 +1615,10 @@ async function viewWork(main) {
     .wkrank .tot{font-size:18px;font-weight:800}
     .wksec{display:flex;align-items:center;gap:10px;margin:16px 2px 8px;font-size:14px} .wksec span{margin-left:auto;font-size:12.5px;color:#0f766e;background:#ecfdf5;border-radius:99px;padding:3px 10px;font-weight:700}
     .wkrow{display:grid;grid-template-columns:44px minmax(220px,1fr) 110px 110px 90px 52px auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid #eef2f7;border-radius:16px;margin-bottom:8px;background:#fff;transition:box-shadow .15s,border-color .15s}
-    .wkrow:hover{border-color:#cbd5e1;box-shadow:0 6px 18px -12px rgba(15,23,42,.25)}
+    .wkrow{position:relative} .wkrow:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:transparent;transition:background .15s}
+    .wkrow:hover,.wkrow:focus-within{background:#f0fdfa;border-color:#5eead4;box-shadow:0 8px 22px -14px rgba(15,118,110,.45)}
+    .wkrow:hover:before,.wkrow:focus-within:before{background:#14b8a6}
+    .wkrow:hover .fld input,.wkrow:hover .fld select,.wkrow:focus-within .fld input,.wkrow:focus-within .fld select{background:#fff;border-color:#99f6e4}
     .wkrow.off{opacity:.55} .wkrow[data-dirty="1"]{background:#fffbeb!important;border-color:#fcd34d}
     .wkrow .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:18px;font-weight:900}
     .wkrow .nm input{border:0;background:transparent;font-weight:700;font-size:15px;padding:2px 0;width:100%;outline:none;border-bottom:1.5px dashed transparent;box-shadow:none}
@@ -1862,7 +1866,9 @@ async function viewWork(main) {
   };
   const wked = main.querySelector("#wked"); if (wked) wked.ontoggle = () => { S.wkEditOpen = wked.open; };
   main.querySelectorAll("[data-tpl]").forEach(b => b.onclick = async () => {
-    const T = WK_TPL[b.dataset.tpl], base = nextPos();
+    const have = new Set(myItems.map(i => i.title.trim()));
+    const T = WK_TPL[b.dataset.tpl].filter(t => !have.has(t[0])), base = nextPos();
+    if (!T.length) return notify("এই ঘরগুলো আগেই যোগ করা আছে");
     if (!await ask(`${T.length}টা কাজের ঘর যোগ হবে (টার্গেট নমুনা — পরে বদলে দেবেন)। যোগ করবেন?`)) return;
     await q(sb.from("pl_work_items").insert(T.map(([title, kind, platforms, target, points, period, team], k) => ({ user_id: who, title, kind, platforms, target, points, period, team: team || null, position: base + k }))));
     viewWork(main);
