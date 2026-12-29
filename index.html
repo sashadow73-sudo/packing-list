@@ -1429,9 +1429,9 @@ const WK_TPL = {
     ["শিডিউল পোস্ট ৬–৮টা", "links", [], 1, 5, "day"], ["শিডিউল পোস্ট ৮–১০টা", "links", [], 1, 5, "day"], ["শিডিউল পোস্ট ১০–১২টা", "links", [], 1, 5, "day"],
     ["লাইভ (লিংক)", "links", [], 2, 15, "week"]],
   orders: [
-    ["ওয়েবসাইট অর্ডার — দলের (শুধু হিসাব)", "count", [], 5, 0, "day"], ["পেজের অর্ডার — দিনে (কয়টা নিলাম)", "count", [], 25, 15, "day"],
-    ["পেজের অর্ডার — রাত ৬–১২টা (কয়টা নিলাম)", "count", [], 20, 15, "day"], ["দলের মোট অর্ডারের টাকা (ওয়েবসাইটসহ)", "team", [], 80000, 30, "day", "zapai-orders"],
-    ["রিভিউ নেওয়া", "count", [], 2, 10, "day"]],
+    ["ওয়েবসাইটে আজ কয়টা অর্ডার এসেছে", "count", [], 5, 0, "day"], ["দিনে কয়টা অর্ডার নিলাম", "count", [], 25, 15, "day"],
+    ["রাতে (৬–১২টা) কয়টা অর্ডার নিলাম", "count", [], 20, 15, "day"], ["আজ মোট অর্ডারের টাকা (ওয়েবসাইটসহ)", "team", [], 80000, 30, "day", "zapai-orders"],
+    ["কয়টা রিভিউ নিলাম", "count", [], 2, 10, "day"]],
 };
 function wkPlatform(host) {
   if (/(^|\.)(facebook\.com|fb\.com|fb\.watch)$/.test(host)) return "fb";
@@ -1567,9 +1567,9 @@ async function viewWork(main) {
     <div class="row" style="gap:8px;flex-wrap:wrap">
       <h2 style="margin:0">📝 ${adm ? esc(nm(people.find(p => p.id === who))) + "-এর কাজ" : "আমার আজকের কাজ"}</h2><span class="sp"></span>
       ${adm ? `<select id="wkwho" style="width:auto">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select>` : ""}
-      <input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto">
+      <input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto;${adm ? "" : "display:none"}">
     </div>
-    ${!adm ? (() => { const w = score(S.me.id), a = attScore(S.me.id); return `<div class="wkscore" style="margin:10px 0"><div><span class="mute">এই মাসে কাজ</span><b>${w ?? "—"}${w != null ? "%" : ""}</b></div><div><span class="mute">হাজিরা</span><b>${a ?? "—"}${a != null ? "%" : ""}</b></div><div><span class="mute">মোট নম্বর</span><b>${w == null && a == null ? "—" : Math.round((w ?? 0) * 0.8 + (a ?? 0) * 0.2)}</b></div></div>`; })() : ""}
+    ${!adm ? (() => { const w = score(S.me.id), a = attScore(S.me.id); return `<div class="wkscore" style="margin:10px 0"><div><span class="mute">এই মাসে আমার নম্বর</span><b>${w == null && a == null ? "—" : Math.round((w ?? 0) * 0.8 + (a ?? 0) * 0.2)}</b></div></div>`; })() : ""}
     ${!canEdit ? `<div class="warnbox" style="margin:8px 0">শুধু দেখা যাবে — আগের দিনের কাজ বদলানো যায় না।</div>` : ""}
     ${dayOff ? `<div class="mute" style="margin:8px 0">${H[S.wkDay] ? "🎉 ছুটির দিন" : "শুক্রবার / হিসাব শুরুর আগের দিন"} — এই দিনের কাজ নম্বরে গোনা হয় না।</div>` : ""}
     <div id="wklist" style="margin-top:10px">${myItems.length ? "" : `<div class="empty"><div class="ei">🗒️</div>${adm ? "এখনো কোনো কাজের ঘর নেই — নিচে \"কাজের ঘর সাজান\" থেকে যোগ করুন।" : "অ্যাডমিন এখনো আপনার কাজের ঘর বসাননি।"}</div>`}</div>
@@ -1598,7 +1598,7 @@ async function viewWork(main) {
     const isMoney = it.kind === "team" || (it.kind === "count" && tg >= 1000);
     const el = document.createElement("div"); el.className = "wkcard";
     const pfTxt = (it.platforms || []).length ? " · " + it.platforms.map(p => WK_PF[p]).join(", ") : "";
-    el.innerHTML = `<div class="wkhd"><b>${esc(it.title)}</b><span class="mute" style="font-size:12.5px">${WK_KIND[it.kind]}${pfTxt}${it.period === "week" ? " · এই সপ্তাহে" : ""} · ${it.points ? it.points + " নম্বর" : "শুধু হিসাব — নম্বরে গোনা হয় না"}</span>
+    el.innerHTML = `<div class="wkhd"><b>${esc(it.title)}</b><span class="mute" style="font-size:12.5px;${adm ? "" : "display:none"}">${WK_KIND[it.kind]}${pfTxt}${it.period === "week" ? " · এই সপ্তাহে" : ""} · ${it.points ? it.points + " নম্বর" : "শুধু হিসাব — নম্বরে গোনা হয় না"}</span>
       <span class="wkpg">${isMoney ? "৳" + Math.round(d).toLocaleString("en-IN") : d} / ${isMoney ? "৳" + tg.toLocaleString("en-IN") : tg}</span></div>
       <div class="wkbar ${pct >= 100 ? "" : pct >= 50 ? "mid" : "low"}"><i style="width:${pct}%"></i></div><div data-body></div>`;
     const body = el.querySelector("[data-body]");
@@ -1634,8 +1634,8 @@ async function viewWork(main) {
       const info = [me && me.val < me.tgt ? (me.filled ? `ঘাটতি ${tk(me.tgt - me.val)} — পরের দিনের বাড়তি থেকে ${tk(me.filled)} পূরণ হয়েছে${me.eff < me.tgt ? `, বাকি ${tk(me.tgt - me.eff)}` : " ✅"}` : `ঘাটতি ${tk(me.tgt - me.val)} — পরের দিন বাড়তি অর্ডার নিলে পূরণ হবে`) : "",
         me && me.val > me.tgt ? `বাড়তি ${tk(me.val - me.tgt)} — আগের ঘাটতি থাকলে সেখানে গেছে` : "",
         `এই মাসে মোট: ${tk(mV)} / লক্ষ্য ${tk(mT)}`].filter(Boolean);
-      body.innerHTML = `<div style="font-size:13px;margin-bottom:6px;color:#713f12">${info.map(x => "• " + x).join("<br>")}</div><div class="mute" style="font-size:12.5px;margin-bottom:6px">দলের যৌথ লক্ষ্য — ${esc(mates.join(", ") || "দল")} সবার ঘরে একই অঙ্ক। লক্ষ্য পূরণ হলে সবাই পুরো নম্বর পাবে। ${by ? `শেষ লিখেছেন: <b>${esc(by)}</b>` : ""}</div>
-        <div class="row" style="gap:6px;flex-wrap:wrap"><input type="number" min="0" data-tv value="${r?.value ?? ""}" placeholder="আজ দলের মোট অর্ডারের টাকা" style="max-width:220px" ${canEdit ? "" : "disabled"}>${canEdit ? `<button class="btn" data-ts>সেভ</button>` : ""}
+      body.innerHTML = `${adm ? `<div style="font-size:13px;margin-bottom:6px;color:#713f12">${info.map(x => "• " + x).join("<br>")}</div>` : ""}<div class="mute" style="font-size:12.5px;margin-bottom:6px;${adm ? "" : "display:none"}">দলের যৌথ লক্ষ্য — ${esc(mates.join(", ") || "দল")} সবার ঘরে একই অঙ্ক। লক্ষ্য পূরণ হলে সবাই পুরো নম্বর পাবে। ${by ? `শেষ লিখেছেন: <b>${esc(by)}</b>` : ""}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><input type="number" min="0" data-tv value="${r?.value ?? ""}" placeholder="টাকা লিখুন" style="max-width:220px" ${canEdit ? "" : "disabled"}>${canEdit ? `<button class="btn" data-ts>সেভ</button>` : ""}
         ${adm ? `<span class="mute" style="margin-left:8px">আজকের লক্ষ্য ৳</span><input type="number" min="0" data-tt value="${tg}" style="max-width:130px"><button class="btn ghost" data-tts>লক্ষ্য সেভ</button>` : ""}</div>`;
       const up = async (patch) => { await q(sb.from("pl_work_team").upsert({ team: it.team, day: S.wkDay, value: r?.value ?? null, target: r?.target ?? null, ...patch, updated_at: new Date().toISOString() })); viewWork(main); };
       const ts = body.querySelector("[data-ts]"); if (ts) ts.onclick = () => up({ value: Math.max(0, num(body.querySelector("[data-tv]").value)), updated_by: S.me.id }).catch(e => notify(e.message));
@@ -1671,7 +1671,7 @@ async function viewWork(main) {
       const cur = ents.find(e => e.item_id === it.id && e.day === S.wkDay);
       body.innerHTML = it.kind === "check"
         ? `<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-chk ${num(cur?.value) ? "checked" : ""} ${canEdit ? "" : "disabled"}> হয়েছে</label>`
-        : `<div class="row" style="gap:6px"><input type="number" min="0" data-val value="${cur ? num(cur.value) : ""}" placeholder="${isMoney ? "আজ মোট কত টাকা" : "আজ কয়টা"}" style="max-width:200px" ${canEdit ? "" : "disabled"}>${canEdit ? `<button class="btn" data-sv>সেভ</button>` : ""}<span class="mute" data-msg style="font-size:12.5px"></span></div>`;
+        : `<div class="row" style="gap:6px"><input type="number" min="0" data-val value="${cur ? num(cur.value) : ""}" placeholder="${isMoney ? "টাকা লিখুন" : "সংখ্যা লিখুন"}" style="max-width:200px" ${canEdit ? "" : "disabled"}>${canEdit ? `<button class="btn" data-sv>সেভ</button>` : ""}<span class="mute" data-msg style="font-size:12.5px"></span></div>`;
       const put = async (v) => { await q(sb.from("pl_work_entries").upsert({ item_id: it.id, user_id: who, day: S.wkDay, value: v, updated_at: new Date().toISOString() })); viewWork(main); };
       const ck = body.querySelector("[data-chk]"); if (ck) ck.onchange = () => put(ck.checked ? 1 : 0).catch(e => notify(e.message));
       const sv = body.querySelector("[data-sv]"); if (sv) sv.onclick = () => put(Math.max(0, num(body.querySelector("[data-val]").value))).catch(e => notify(e.message));
