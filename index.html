@@ -1642,13 +1642,14 @@ async function viewWork(main) {
     <div class="tw"><table class="wkit"><thead><tr><th>কাজ</th><th>ধরন</th><th>প্ল্যাটফর্ম / দল</th><th>টার্গেট</th><th>কখন</th><th>নম্বর</th><th>চালু</th><th></th></tr></thead><tbody id="wkitems">
       ${myItems.map(i => `<tr data-it="${i.id}"><td><input data-f="title" value="${esc(i.title)}" style="min-width:200px"></td>
         <td><select data-f="kind">${Object.entries(WK_KIND).map(([k, v]) => `<option value="${k}" ${i.kind === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
-        <td><select data-f="platforms"><option value="">যেকোনো</option>${Object.entries(WK_PF).map(([k, v]) => `<option value="${k}" ${(i.platforms || [])[0] === k ? "selected" : ""}>${v}</option>`).join("")}</select>${i.kind === "team" ? `<input data-f="team" value="${esc(i.team || "")}" placeholder="দলের নাম" title="একই দলের নাম দিলে সবার ঘরে একই অঙ্ক" style="width:120px;margin-top:4px"><label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:4px" title="দলের টাকা শুধু প্রধান লিখতে পারবে"><input data-f="lead" type="checkbox" ${i.lead ? "checked" : ""}> 👑 দলের প্রধান</label>` : ""}</td>
+        <td><select data-f="platforms"><option value="">যেকোনো</option>${Object.entries(WK_PF).map(([k, v]) => `<option value="${k}" ${(i.platforms || [])[0] === k ? "selected" : ""}>${v}</option>`).join("")}</select>${i.kind === "team" ? `<input data-f="team" value="${esc(i.team || "")}" placeholder="দলের নাম" title="একই দলের নাম দিলে সবার ঘরে একই অঙ্ক" style="width:120px;margin-top:4px"><label style="display:inline-flex;gap:6px;align-items:center;font-size:12.5px;margin:6px 0 0 8px;white-space:nowrap;width:auto" title="দলের টাকা শুধু প্রধান লিখতে পারবে"><input data-f="lead" type="checkbox" ${i.lead ? "checked" : ""} style="width:auto;margin:0"> 👑 দলের প্রধান</label>` : ""}</td>
         <td><input data-f="target" type="number" min="0" value="${num(i.target)}" style="width:100px"></td>
         <td><select data-f="period"><option value="day" ${i.period === "day" ? "selected" : ""}>দিনে</option><option value="week" ${i.period === "week" ? "selected" : ""}>সপ্তাহে</option></select></td>
         <td><input data-f="points" type="number" min="0" value="${i.points}" style="width:70px"></td>
         <td><input data-f="active" type="checkbox" ${i.active ? "checked" : ""}></td>
-        <td style="white-space:nowrap"><button class="btn sm" data-save>সেভ</button> <button class="btn ghost sm" data-up title="উপরে">↑</button> <button class="btn ghost sm" data-del>🗑</button></td></tr>`).join("")}
-    </tbody></table></div></details>` : ""}`;
+        <td style="white-space:nowrap"><button class="btn ghost sm" data-up title="উপরে">↑</button> <button class="btn ghost sm" data-del>🗑</button></td></tr>`).join("")}
+    </tbody></table></div>
+    ${myItems.length ? `<div class="row" style="margin-top:12px;gap:10px;position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid var(--line);z-index:2"><span class="mute" id="wkdirty" style="font-size:13px"></span><span class="sp"></span><button class="btn" id="wksaveall" style="padding:12px 28px;font-size:15px">💾 সব সেভ করুন</button></div>` : ""}</details>` : ""}`;
 
   // ---- কাজের কার্ড ----
   const box = main.querySelector("#wklist");
@@ -1788,6 +1789,23 @@ async function viewWork(main) {
   // ---- কাজের ঘর সাজানো ----
   const nextPos = () => myItems.reduce((a, i) => Math.max(a, i.position), 0) + 1;
   main.querySelector("#wkadd").onclick = async () => { await q(sb.from("pl_work_items").insert({ user_id: who, title: "নতুন কাজ", kind: "count", target: 1, points: 10, period: "day", position: nextPos() })); viewWork(main); };
+  const sa = main.querySelector("#wksaveall");
+  if (sa) sa.onclick = async () => {
+    const rows = [...main.querySelectorAll("#wkitems tr[data-it]")].filter(tr => tr.dataset.dirty === "1");
+    if (!rows.length) { S.wkEditOpen = false; await viewWork(main); wkToast("✓ সব আগের মতোই সেভ আছে"); return; }
+    sa.disabled = true; sa.textContent = "সেভ হচ্ছে…";
+    try {
+      const leadTeams = new Set();
+      for (const tr of rows) {
+        const id = tr.dataset.it, f = (k) => tr.querySelector(`[data-f="${k}"]`);
+        const kind = f("kind").value, teamName = (f("team")?.value || "").trim() || "team-" + who.slice(0, 6);
+        let leadV = false;
+        if (kind === "team") { leadV = (f("lead") ? f("lead").checked : false) || (!items.some(i => i.id !== id && i.team === teamName && i.lead) && !leadTeams.has(teamName)); if (leadV) leadTeams.add(teamName); }
+        await q(sb.from("pl_work_items").update({ lead: leadV, title: f("title").value.trim() || "কাজ", kind, platforms: f("platforms").value ? [f("platforms").value] : [], target: Math.max(0, num(f("target").value)), period: f("period").value, points: Math.max(0, Math.round(num(f("points").value))), active: f("active").checked, ...(kind === "team" ? { team: teamName } : {}) }).eq("id", id));
+      }
+      S.wkEditOpen = false; await viewWork(main); wkToast(`✓ ${rows.length}টা ঘর সেভ হয়েছে`);
+    } catch (e) { sa.disabled = false; sa.textContent = "💾 সব সেভ করুন"; notify(e.message); }
+  };
   // নম্বর অটো: মোট ১০০; দুই ধরনের কাজ থাকলে (পোস্ট আর অর্ডার/সংখ্যা) প্রতিটা ধরন ৫০ করে, ধরনের ভেতরে সমান ভাগ
   const wa = main.querySelector("#wkauto");
   if (wa) wa.onclick = async () => {
@@ -1811,13 +1829,7 @@ async function viewWork(main) {
   });
   main.querySelectorAll("#wkitems tr[data-it]").forEach(tr => {
     const id = tr.dataset.it, f = (k) => tr.querySelector(`[data-f="${k}"]`);
-    tr.querySelector("[data-save]").onclick = async () => {
-      const btn = tr.querySelector("[data-save]"); btn.disabled = true; btn.textContent = "…";
-      const teamName = (f("team")?.value || "").trim() || "team-" + who.slice(0, 6);
-      // দলে কোনো প্রধান না থাকলে এই জনই প্রধান
-      const leadV = f("kind").value === "team" ? (f("lead") ? f("lead").checked : false) || !items.some(i => i.id !== id && i.team === teamName && i.lead) : false;
-      try { await q(sb.from("pl_work_items").update({ lead: leadV, title: f("title").value.trim() || "কাজ", kind: f("kind").value, platforms: f("platforms").value ? [f("platforms").value] : [], target: Math.max(0, num(f("target").value)), period: f("period").value, points: Math.max(0, Math.round(num(f("points").value))), active: f("active").checked, ...(f("kind").value === "team" ? { team: teamName } : {}) }).eq("id", id)); S.wkEditOpen = false; await viewWork(main); wkToast("✓ সেভ হয়েছে — " + (f("title").value.trim() || "কাজ")); } catch (e) { btn.disabled = false; btn.textContent = "সেভ"; notify(e.message); }
-    };
+    tr.querySelectorAll("input,select").forEach(x => x.addEventListener(x.type === "checkbox" || x.tagName === "SELECT" ? "change" : "input", () => { tr.dataset.dirty = "1"; tr.style.background = "#fffbeb"; const dn = main.querySelectorAll('#wkitems tr[data-dirty="1"]').length; main.querySelector("#wkdirty").textContent = dn ? `✏️ ${dn}টা ঘরে বদল আছে — সেভ চাপুন` : ""; }));
     tr.querySelector("[data-up]").onclick = async () => {
       const k = myItems.findIndex(i => i.id === id); if (k <= 0) return;
       const a = myItems[k], b = myItems[k - 1];
