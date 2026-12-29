@@ -1245,7 +1245,7 @@ function attEval(row, cfg, dayStr, holidays) {
   const early = row.out_at && attMin(row.out_at) < hm2min(cfg.end_time) ? hm2min(cfg.end_time) - attMin(row.out_at) : 0;
   return { st: late ? "late" : "ok", late, work, early, txt: late ? `⏰ দেরি ${minTxt(late)}` : "✅ সময়মতো" };
 }
-async function viewAttendance(main) {
+async function viewAttendance(main, stGiven) {
   const sup = isAdmin(), superU = isSuper();
   const today = attDay();
   S.attMonth = S.attMonth || today.slice(0, 7);
@@ -1255,7 +1255,8 @@ async function viewAttendance(main) {
   const [cfg, hols, st, days, people, devs, nets, unk] = await Promise.all([
     q(sb.from("pl_att_config").select("*").eq("id", 1).single()),
     q(sb.from("pl_att_holidays").select("*").order("day")),
-    fn("pl-attendance", { action: "status" }).catch(e => ({ err: e.message })),
+    // সার্ভারের উত্তরের জন্য পাতা আটকে থাকবে না: আগের জানা অবস্থা (৫ মিনিট পর্যন্ত) দেখিয়ে পেছনে নতুনটা আনা হয়
+    Promise.resolve(stGiven || (S.attSt && Date.now() - S.attSt.t < 300000 ? S.attSt.v : { loading: true })),
     q(sb.from("pl_att_days").select("*").gte("day", mFrom).lte("day", mTo)),
     sup ? q(sb.from("pl_profiles").select("id,full_name,employee_id,role,brand,active").eq("active", true).order("full_name")) : Promise.resolve([S.me]),
     sup ? q(sb.from("pl_att_devices").select("user_id,created_at")) : none,
@@ -1263,6 +1264,10 @@ async function viewAttendance(main) {
     superU ? q(sb.from("pl_att_unknown").select("*").order("last_seen", { ascending: false }).limit(10)) : none,
   ]);
   const H = Object.fromEntries(hols.map(h => [h.day, h.note || " "]));
+  if (!stGiven) fn("pl-attendance", { action: "status" }).catch(e => ({ err: e.message })).then(v => {
+    S.attSt = { v, t: Date.now() };
+    if (S.tab === "attendance" && main.isConnected && JSON.stringify(v) !== JSON.stringify(st)) viewAttendance(main, v);
+  });
   const nm = (p) => p.full_name || p.employee_id;
   const rowOf = (uid, d) => days.find(x => x.user_id === uid && x.day === d);
   const myRow = st.day || rowOf(S.me.id, today);
@@ -1290,8 +1295,8 @@ async function viewAttendance(main) {
   </style>
   <div class="card attbig">
     <div class="attnow"><div><span class="mute">আজ আসা</span><b>${attT(myRow?.in_at)}</b></div><div><span class="mute">যাওয়া</span><b>${attT(myRow?.out_at)}</b></div><div><span class="mute">অবস্থা</span><b style="font-size:17px">${E.txt}</b></div></div>
-    ${st.err ? `<div class="err">${esc(st.err)}</div>` : `<span class="attnet ${st.office ? "" : "bad"}">${st.office ? "📶 " + esc(st.office) + " — অফিসের Wi-Fi" : "⚠️ অফিসের Wi-Fi-তে নেই — হাজিরা হবে না"}</span>`}
-    ${st.hasDevice ? `<button class="attbtn" id="punch">👆 হাজিরা দিন (${nextKind})</button><div class="mute" style="font-size:13px">চাপলে ফোন আঙুল চাইবে। আসা ও যাওয়া — দুইবার দিতে হবে।</div>`
+    ${st.loading ? `<span class="attnet" style="background:#f1f5f9;color:#64748b">⏳ নেটওয়ার্ক দেখা হচ্ছে…</span>` : st.err ? `<div class="err">${esc(st.err)}</div>` : `<span class="attnet ${st.office ? "" : "bad"}">${st.office ? "📶 " + esc(st.office) + " — অফিসের Wi-Fi" : "⚠️ অফিসের Wi-Fi-তে নেই — হাজিরা হবে না"}</span>`}
+    ${st.loading ? `<button class="attbtn" disabled>⏳ একটু অপেক্ষা…</button>` : st.hasDevice ? `<button class="attbtn" id="punch">👆 হাজিরা দিন (${nextKind})</button><div class="mute" style="font-size:13px">চাপলে ফোন আঙুল চাইবে। আসা ও যাওয়া — দুইবার দিতে হবে।</div>`
       : `<button class="attbtn" id="reg">📱 এই ফোন রেজিস্টার করুন</button><div class="mute" style="font-size:13px;max-width:420px">একবারই করতে হবে, নিজের ফোন থেকে। এরপর শুধু এই ফোন থেকেই আপনার হাজিরা দেওয়া যাবে। ফোন বদলালে অ্যাডমিনকে বলুন।</div>`}
     <div class="mute" style="font-size:12.5px">অফিস ${cfg.start_time.slice(0, 5)}–${cfg.end_time.slice(0, 5)} · লাঞ্চ ${cfg.lunch_start.slice(0, 5)}–${cfg.lunch_end.slice(0, 5)} · ${cfg.grace_min} মিনিট পর দেরি · শুক্রবার ছুটি</div>
   </div>
@@ -1355,7 +1360,7 @@ async function viewAttendance(main) {
       const { options } = await fn("pl-attendance", { action: "reg-options" });
       const response = await startRegistration({ optionsJSON: options });
       await fn("pl-attendance", { action: "reg-verify", response });
-      await notify("✅ ফোন রেজিস্টার হয়েছে। এখন থেকে এই ফোনে আঙুল দিয়ে হাজিরা দেবেন।");
+      S.attSt = null; await notify("✅ ফোন রেজিস্টার হয়েছে। এখন থেকে এই ফোনে আঙুল দিয়ে হাজিরা দেবেন।");
       viewAttendance(main);
     } catch (e) { rg.disabled = false; notify(/NotAllowed|cancel/i.test(e.name + e.message) ? "বাতিল হয়েছে — আবার চাপুন" : e.message); }
   };
@@ -1367,7 +1372,7 @@ async function viewAttendance(main) {
       const { options } = await fn("pl-attendance", { action: "punch-options" });
       const response = await startAuthentication({ optionsJSON: options });
       const r = await fn("pl-attendance", { action: "punch", response });
-      await notify(`${r.kind === "in" ? "✅ আসার" : "🏁 যাওয়ার"} হাজিরা হয়েছে — ${attT(r.at)} (${r.office})`);
+      S.attSt = null; await notify(`${r.kind === "in" ? "✅ আসার" : "🏁 যাওয়ার"} হাজিরা হয়েছে — ${attT(r.at)} (${r.office})`);
       viewAttendance(main);
     } catch (e) { pb.disabled = false; notify(/NotAllowed|cancel/i.test(e.name + e.message) ? "বাতিল হয়েছে — আবার চাপুন" : e.message); }
   };
@@ -1376,7 +1381,7 @@ async function viewAttendance(main) {
   main.querySelectorAll("[data-rst]").forEach(b => b.onclick = async () => {
     const p = people.find(x => x.id === b.dataset.rst);
     if (!await ask(`${nm(p)}-এর ফোন রিসেট করবেন? এরপর সে নতুন ফোন রেজিস্টার করতে পারবে।`)) return;
-    try { await fn("pl-attendance", { action: "reset-device", user_id: p.id }); viewAttendance(main); } catch (e) { notify(e.message); }
+    S.attSt = null; try { await fn("pl-attendance", { action: "reset-device", user_id: p.id }); viewAttendance(main); } catch (e) { notify(e.message); }
   });
   main.querySelectorAll("[data-man]").forEach(b => b.onclick = () => {
     const p = people.find(x => x.id === b.dataset.man);
@@ -1399,7 +1404,7 @@ async function viewAttendance(main) {
   });
   main.querySelector("#addnet").onclick = async () => {
     const label = main.querySelector("#nlabel").value.trim(); if (!label) return notify("নেটওয়ার্কের একটা নাম দিন (যেমন: নবাবপুর Wi-Fi 1)");
-    try { const r = await fn("pl-attendance", { action: "add-network", label }); await notify(`✅ যোগ হয়েছে: ${r.label} (${r.ip})`); viewAttendance(main); } catch (e) { notify(e.message); }
+    S.attSt = null; try { const r = await fn("pl-attendance", { action: "add-network", label }); await notify(`✅ যোগ হয়েছে: ${r.label} (${r.ip})`); viewAttendance(main); } catch (e) { notify(e.message); }
   };
   main.querySelectorAll("[data-dnet]").forEach(b => b.onclick = async () => { if (!await ask("এই নেটওয়ার্ক মুছবেন? এখান থেকে আর হাজিরা হবে না।")) return; await q(sb.from("pl_att_networks").delete().eq("id", b.dataset.dnet)); viewAttendance(main); });
   main.querySelectorAll("[data-unk]").forEach(b => b.onclick = async () => {
