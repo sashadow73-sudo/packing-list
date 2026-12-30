@@ -1664,38 +1664,32 @@ function wkToast(msg) {
 async function viewWork(main) {
   const adm = isAdmin(), sadm = isSuper(), today = attDay();   // অ্যাডমিন: সবার কাজ দেখে; বদলায় শুধু সুপার অ্যাডমিন
   S.wkDay = S.wkDay || today; S.wkMonth = S.wkMonth || today.slice(0, 7);
-  const [cfg, hols] = await Promise.all([q(sb.from("pl_att_config").select("*").eq("id", 1).single()), q(sb.from("pl_att_holidays").select("*"))]);
+  // সব ডাটা একবারে (আগে চার ধাপে একটার পর একটা আসত, তাই দেরি হতো)
+  const mFrom = S.wkMonth + "-01", mEnd = new Date(+S.wkMonth.slice(0, 4), +S.wkMonth.slice(5, 7), 0).getDate(), mTo = S.wkMonth + "-" + String(mEnd).padStart(2, "0");
+  const qFrom = [mFrom, wkWeekStart(mFrom), wkWeekStart(S.wkDay)].sort()[0], qTo = [mTo, S.wkDay, wkAddDays(wkWeekStart(S.wkDay), 6)].sort().reverse()[0];
+  const mine = (b) => adm ? b : b.eq("user_id", S.me.id), aFrom = wkAddDays(mFrom, -10);
+  const [cfg, hols, people, items, ents, links, photos, att, attPers, attLv, teamRows, aLots, aEx] = await Promise.all([
+    q(sb.from("pl_att_config").select("*").eq("id", 1).single()), q(sb.from("pl_att_holidays").select("*")),
+    adm ? q(sb.rpc("pl_staff_list")) : Promise.resolve([S.me]),
+    q(mine(sb.from("pl_work_items").select("*")).order("position").order("created_at")),
+    q(mine(sb.from("pl_work_entries").select("*")).gte("day", qFrom).lte("day", qTo)),
+    q(mine(sb.from("pl_work_links").select("*")).gte("day", qFrom).lte("day", qTo).order("created_at")),
+    q(mine(sb.from("pl_work_photos").select("*")).gte("day", qFrom).lte("day", qTo).order("created_at")),
+    q(mine(sb.from("pl_att_days").select("*")).gte("day", mFrom).lte("day", mTo)),
+    q(sb.from("pl_att_person").select("*")),
+    q(mine(sb.from("pl_att_leaves").select("*")).gte("day", mFrom).lte("day", mTo)),
+    q(sb.from("pl_work_team").select("*").gte("day", qFrom).lte("day", qTo)).catch(() => []),
+    q(sb.from("pl_lots").select("id,serial,title,lot_no,brand,status,arrived_at,received_at,received_by,web_at,web_by").or(`arrived_at.gte.${aFrom},received_at.gte.${aFrom}`)).catch(() => []),
+    q(sb.from("pl_exchanges").select("id,kind,brand,orig_order_no,return_items,return_qty,return_received,received_at,web_restocked,restocked_at,restocked_by").gte("received_at", aFrom)).catch(() => []),
+  ]);
   const H = Object.fromEntries(hols.map(h => [h.day, h.note || " "]));
-  const people = adm ? await q(sb.rpc("pl_staff_list")) : [S.me];
   if (!S.wkWho || !people.some(p => p.id === S.wkWho)) { S.wkWho = adm ? (people.find(p => p.id !== S.me.id) || people[0]).id : S.me.id; S.wkAuto = true; }
   let who = adm ? S.wkWho : S.me.id;
   const nm = (p) => p ? (p.full_name || p.employee_id) : "";
   const workDay = (d) => !H[d] && !(cfg.weekly_off || []).includes(new Date(d + "T12:00:00").getDay()) && (!cfg.start_day || d >= cfg.start_day);
-  // মাসের সব ডাটা (র‍্যাংকিং + নির্বাচিত দিন)
-  const mFrom = S.wkMonth + "-01", mEnd = new Date(+S.wkMonth.slice(0, 4), +S.wkMonth.slice(5, 7), 0).getDate(), mTo = S.wkMonth + "-" + String(mEnd).padStart(2, "0");
-  const qFrom = [mFrom, wkWeekStart(mFrom), wkWeekStart(S.wkDay)].sort()[0], qTo = [mTo, S.wkDay, wkAddDays(wkWeekStart(S.wkDay), 6)].sort().reverse()[0];
-  const uids = adm ? people.map(p => p.id) : [S.me.id];
-  const [items, ents, links, photos, att, attPers, attLv] = await Promise.all([
-    q(sb.from("pl_work_items").select("*").in("user_id", uids).order("position").order("created_at")),
-    q(sb.from("pl_work_entries").select("*").in("user_id", uids).gte("day", qFrom).lte("day", qTo)),
-    q(sb.from("pl_work_links").select("*").in("user_id", uids).gte("day", qFrom).lte("day", qTo).order("created_at")),
-    q(sb.from("pl_work_photos").select("*").in("user_id", uids).gte("day", qFrom).lte("day", qTo).order("created_at")),
-    q(sb.from("pl_att_days").select("*").in("user_id", uids).gte("day", mFrom).lte("day", mTo)),
-    q(sb.from("pl_att_person").select("*")),
-    q(sb.from("pl_att_leaves").select("*").in("user_id", uids).gte("day", mFrom).lte("day", mTo)),
-  ]);
   // প্রথমবার এমন কাউকে দেখাও যার কাজের ঘর আছে
   if (adm && S.wkAuto && !items.some(i => i.user_id === who)) { const f = people.find(p => items.some(i => i.user_id === p.id)); if (f) { who = S.wkWho = f.id; } }
   S.wkAuto = false;
-  // প্যাকিং লিস্ট আর এক্সচেঞ্জ পাতা থেকে নিজে থেকে হিসাব (মাল মেলানো, ওয়েবসাইটে তোলা, ফেরত মাল)
-  const hasAuto = items.some(i => String(i.kind).startsWith("auto_"));
-  const aFrom = wkAddDays(mFrom, -10);
-  const [aLots, aEx] = hasAuto ? await Promise.all([
-    q(sb.from("pl_lots").select("id,serial,title,lot_no,brand,status,arrived_at,received_at,received_by,web_at,web_by").or(`arrived_at.gte.${aFrom},received_at.gte.${aFrom}`)).catch(() => []),
-    q(sb.from("pl_exchanges").select("id,kind,brand,orig_order_no,return_items,return_qty,return_received,received_at,web_restocked,restocked_at,restocked_by").gte("received_at", aFrom)).catch(() => []),
-  ]) : [[], []];
-  const teamKeys = [...new Set(items.filter(i => i.kind === "team" && i.team).map(i => i.team))];
-  const teamRows = teamKeys.length ? await q(sb.from("pl_work_team").select("*").in("team", teamKeys).gte("day", qFrom).lte("day", qTo)) : [];
   const teamRow = (it, d) => teamRows.find(r => r.team === it.team && r.day === d);
   const tgtOn = (it, d) => it.kind === "team" ? num(teamRow(it, d)?.target ?? it.target) : num(it.target);
   const doneOn = (it, d) => it.kind === "team" ? num(teamRow(it, d)?.value) : it.kind === "links" || it.kind === "ids" ? links.filter(l => l.item_id === it.id && l.day === d).length
