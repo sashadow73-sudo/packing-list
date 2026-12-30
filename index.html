@@ -1707,6 +1707,9 @@ async function viewWork(main) {
   const monthDays = () => { const L = []; for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (workDay(d)) L.push(d); } return L; };
   const errsOf = (it) => packErrs.filter(e => e.user_id === it.user_id && e.day.startsWith(S.wkMonth));
   const errPen = (it) => Math.max(0, num(it.target) || 2);
+  // এই মাসে নিজে কয়টা প্যাক করেছে — কিছু প্যাক না করলে "ভুল ছাড়া" নম্বর পাবে না
+  const packedMonth = (uid) => packDays.filter(r => r.packed_by === uid && r.day.startsWith(S.wkMonth)).reduce((a, r) => a + (r.packed || 0), 0);
+  const errScore = (it) => !it.points || !packedMonth(it.user_id) ? null : Math.max(0, it.points - errsOf(it).length * errPen(it)) / it.points;
   const dday = (iso) => iso ? attDay(new Date(iso)) : null;
   const dgap = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
   // এই মাসে কতগুলো কাজ এসেছে, তার কতগুলো সময়মতো এই মানুষটা শেষ করেছে
@@ -1754,7 +1757,7 @@ async function viewWork(main) {
     }
     weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind)) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; possible += i.points; earned += i.points * Math.min(1, doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1)); }));
     its.filter(i => i.kind === "pack").forEach(i => monthDays().forEach(d => { const r = packRatio(i, d); if (r == null) return; possible += i.points; earned += i.points * r; }));
-    its.filter(i => i.kind === "pack_err").forEach(i => { if (!i.points) return; possible += i.points; earned += Math.max(0, i.points - errsOf(i).length * errPen(i)); });
+    its.filter(i => i.kind === "pack_err").forEach(i => { const r = errScore(i); if (r == null) return; possible += i.points; earned += i.points * r; });
     its.filter(isAuto).forEach(i => { const a = autoStat(i); if (a.ratio == null) return; possible += i.points; earned += i.points * a.ratio; });
     return possible ? Math.round(earned / possible * 100) : null;
   };
@@ -1777,7 +1780,7 @@ async function viewWork(main) {
   const WK_G = { post: ["📣 সোশ্যাল মিডিয়ার কাজ", "post"], order: ["🛒 অর্ডারের কাজ", "order"], web: ["🌐 ওয়েবসাইটের কাজ", "post"], store: ["📦 গুদামের কাজ", "order"], office: ["🧾 অফিসের কাজ", "order"] };
   const grpOf = (i) => WK_G[i.grp] ? i.grp : (["links", "photos"].includes(i.kind) ? "post" : "order");
   const gcls = (i) => "g-" + WK_G[grpOf(i)][1];
-  const prog = (i, d) => i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? (i.points ? Math.max(0, i.points - errsOf(i).length * errPen(i)) / i.points : null) : i.kind === "pack_set" ? null : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (doneWeek(i, d) ? doneWeek(i, d) / 5 : null) : i.period === "week" ? doneWeek(i, d) / (num(i.target) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
+  const prog = (i, d) => i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? null : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (doneWeek(i, d) ? doneWeek(i, d) / 5 : null) : i.period === "week" ? doneWeek(i, d) / (num(i.target) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
   const KIND_ICON = { pack: ["📦", "#dcfce7"], pack_err: ["⚠️", "#fee2e2"], pack_set: ["📋", "#ffedd5"], auto_rcv: ["📦", "#ffedd5"], auto_web: ["🌐", "#e0e7ff"], auto_ret: ["↩️", "#e0f2fe"], rating: ["⭐", "#fef9c3"], links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
   const iconOf = (it) => it.kind === "links" && (it.platforms || [])[0] ? { fb: ["f", "#1877f2"], ig: ["◎", "#d62976"], yt: ["▶", "#ff0000"], tt: ["♪", "#111"] }[it.platforms[0]] : null;
   const todayPct = () => {
@@ -1964,7 +1967,7 @@ async function viewWork(main) {
       let html = "", pct = null;
       if (it.kind === "pack_set") { html = tp == null ? `<b>—</b><span><small>আজকের সংখ্যা এখনো লেখা হয়নি</small></span>` : `<b>${BN(tp)}</b><span><small>টা প্যাক হবে · প্যাক হয়েছে ${BN(r.packed || 0)}</small></span>`; bar.style.display = "none"; }
       if (it.kind === "pack") { pct = tp ? Math.round(Math.min(1, (r.packed || 0) / tp) * 100) : null; html = tp == null ? `<b>${BN(r.packed || 0)}</b><span><small>প্যাক করেছি · অর্ডারের দল এখনো সংখ্যা লেখেনি</small></span>` : `<b>${BN(r.packed || 0)}</b><span>/ ${BN(tp)}<small>প্যাক করতে হবে</small></span>`; bar.className = "bar " + (pct >= 100 ? "full" : pct >= 50 ? "mid" : ""); bar.firstElementChild.style.width = (pct || 0) + "%"; }
-      if (it.kind === "pack_err") { const n = errsOf(it).length; html = `<b style="color:${n ? "#b91c1c" : "#047857"}">${BN(n)}</b><span><small>টা ভুল এই মাসে${it.points ? ` · প্রতি ভুলে −${BN(errPen(it))} নম্বর` : ""}</small></span>`; bar.style.display = "none"; pct = n ? null : 100; }
+      if (it.kind === "pack_err") { const n = errsOf(it).length; html = `<b style="color:${n ? "#b91c1c" : "#047857"}">${BN(n)}</b><span><small>টা ভুল এই মাসে${it.points ? ` · প্রতি ভুলে −${BN(errPen(it))} নম্বর` : ""}</small></span>`; bar.style.display = "none"; pct = n || !packedMonth(it.user_id) ? null : 100; if (!packedMonth(it.user_id)) html += `<span style="margin-left:6px"><small>· এই মাসে প্যাকিং শুরু হলে গোনা হবে</small></span>`; }
       el.querySelector("[data-num]").innerHTML = html;
       el.classList.toggle("done", pct >= 100 && it.points > 0); ok.style.display = pct >= 100 && it.points > 0 ? "" : "none";
       return;
