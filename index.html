@@ -1408,6 +1408,7 @@ async function viewAttendance(main, stGiven) {
     .aset summary{list-style:none;cursor:pointer;display:flex;align-items:center;font-size:17px;font-weight:700} .aset summary::-webkit-details-marker{display:none}
     .aset summary:after{content:"✏️ খুলুন";margin-left:auto;font-size:13px;color:#0f766e;background:#ecfdf5;border-radius:99px;padding:6px 14px} .aset[open] summary:after{content:"▲ বন্ধ করুন"}
     .aset h3{margin:18px 0 8px;font-size:15px}
+    .anote{display:flex;gap:12px;align-items:flex-start;margin:14px 0;padding:12px 16px;border-radius:16px;background:linear-gradient(135deg,#ecfdf5,#f0f9ff);border:1px solid #d1fae5;font-size:13.5px;color:#334155;line-height:1.55} .anote .ic{font-size:24px;line-height:1} .anote b{color:#065f46}
     .attgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
     .anet{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #eef2f7;border-radius:12px;margin-top:6px;background:#fff} .anet .ip{color:#94a3b8;font-size:12.5px} .anet button{margin-left:auto}
     @media (max-width:640px){.ahero{padding:18px}.ahero .r{margin:0 auto}.ahero .clock{font-size:38px}.abtn{width:130px;height:130px}}
@@ -1445,6 +1446,7 @@ async function viewAttendance(main, stGiven) {
     ${mySum.late ? `<div>⏰ আপনি <b>${BNd(mySum.late)} দিন</b> দেরি করেছেন${mySum.lunchLate ? ` (এর মধ্যে লাঞ্চে ${BNd(mySum.lunchLate)} দিন)` : ""} — মোট <b>${minTxt(mySum.lateMin)}</b> · তারিখ: ${BNd(mySum.lateDays.join(", "))}</div>` : ""}
     ${mySum.forgot ? `<div>👆 আপনি <b>${BNd(mySum.forgot)} বার</b> আঙুল দিতে ভুলে গেছেন · তারিখ: ${BNd(mySum.forgotDays.join(", "))}</div>` : ""}
     <div class="mute" style="font-size:12px;margin-top:4px">দেরি আর ভুল মাসের নম্বর কমায়। সময়মতো আঙুল দিন।</div></div>` : ""}
+  <div class="anote"><span class="ic">💪</span><div><b>বাড়তি সময় কাজ করলে দেরি মাফ</b><div>অফিস ছুটির (${BNt(cfg.end_time.slice(0, 5))}) পর যতক্ষণ বাড়তি কাজ করবেন, তার <b>অর্ধেক সময়</b> সেদিনের দেরি থেকে বাদ দেওয়া হবে — আগে সকালের দেরি, তারপর লাঞ্চের দেরি। যেমন: ১ ঘণ্টা দেরি করলে ২ ঘণ্টা বাড়তি কাজ করলেই পুরো দেরি মাফ, নম্বরও ফিরে আসবে।</div><div class="mute" style="font-size:12px;margin-top:3px">👆 যাওয়ার আঙুল দিনে একবারই নেয় — অফিস থেকে বের হওয়ার সময়ই দেবেন।</div></div></div>
   <div class="atiles">
     <div class="atile"><span>আজ আসা</span><b>${myRow?.in_at ? BNt(attT(myRow.in_at)) : "—"}</b></div>
     <div class="atile"><span>আজ যাওয়া</span><b>${myRow?.out_at ? BNt(attT(myRow.out_at)) : "—"}</b></div>
