@@ -1758,18 +1758,22 @@ async function viewWork(main) {
   const score = (uid) => {
     const its = items.filter(i => i.user_id === uid && i.active);
     if (!its.length) return null;
-    let earned = 0, possible = 0; const weeks = new Set();
+    let earned = 0, possible = 0; const weeks = new Set(), used = new Set();
     for (let k = 1; k <= mEnd; k++) {
       const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break;
       if (!workDay(d)) continue;
-      its.filter(i => i.period === "day" && !isAuto(i) && !["rating", "pack", "pack_err", "pack_set"].includes(i.kind)).forEach(i => { possible += i.points; const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1); earned += i.points * Math.min(1, r); });
+      its.filter(i => i.period === "day" && !isAuto(i) && !["rating", "pack", "pack_err", "pack_set"].includes(i.kind)).forEach(i => { possible += i.points; used.add(i.id); const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1); earned += i.points * Math.min(1, r); });
       weeks.add(wkWeekStart(d));
     }
-    weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind)) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; possible += i.points; earned += i.points * Math.min(1, doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1)); }));
-    its.filter(i => i.kind === "pack").forEach(i => monthDays().forEach(d => { const r = packRatio(i, d); if (r == null) return; possible += i.points; earned += i.points * r; }));
-    its.filter(i => i.kind === "pack_err").forEach(i => { const r = errScore(i); if (r == null) return; possible += i.points; earned += i.points * r; });
-    its.filter(isAuto).forEach(i => { const a = autoStat(i); if (a.ratio == null) return; possible += i.points; earned += i.points * a.ratio; });
-    return possible ? Math.round(earned / possible * 100) : null;
+    weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind)) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; possible += i.points; used.add(i.id); earned += i.points * Math.min(1, doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1)); }));
+    its.filter(i => i.kind === "pack").forEach(i => monthDays().forEach(d => { const r = packRatio(i, d); if (r == null) return; possible += i.points; used.add(i.id); earned += i.points * r; }));
+    its.filter(i => i.kind === "pack_err").forEach(i => { const r = errScore(i); if (r == null) return; possible += i.points; used.add(i.id); earned += i.points * r; });
+    its.filter(isAuto).forEach(i => { const a = autoStat(i); if (a.ratio == null) return; possible += i.points; used.add(i.id); earned += i.points * a.ratio; });
+    // যে কাজগুলো এখনো গোনা যায়নি (লট আসেনি, তারা দেওয়া হয়নি…) তাদের নম্বর বাদ দিয়ে বাকি ছোট একটা ঘর দিয়ে ১০০% হয়ে যাওয়া আটকাতে:
+    // মোট নম্বরের অন্তত অর্ধেক গোনায় না এলে "হিসাব শুরু হয়নি"
+    const totalPts = its.reduce((x, i) => x + (i.points || 0), 0), usedPts = its.filter(i => used.has(i.id)).reduce((x, i) => x + (i.points || 0), 0);
+    if (!possible || (totalPts && usedPts < totalPts / 2)) return null;
+    return Math.round(earned / possible * 100);
   };
   const attScore = (uid) => {
     let got = 0, n = 0;
@@ -1796,7 +1800,9 @@ async function viewWork(main) {
   const todayPct = () => {
     const its = myItems.filter(i => i.active && i.points > 0 && prog(i, S.wkDay) != null);
     const tot = its.reduce((a, i) => a + i.points, 0);
-    return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, S.wkDay)), 0) / tot * 100) : 0;
+    const all = myItems.filter(i => i.active).reduce((a, i) => a + (i.points || 0), 0);
+    if (!tot || (all && tot < all / 2)) return null;   // বেশিরভাগ কাজ এখনো গোনা যায়নি
+    return Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, S.wkDay)), 0) / tot * 100);
   };
   const monthTotal = (uid) => { const w = score(uid), a = attScore(uid); return w == null && a == null ? null : Math.round((w ?? 0) * 0.8 + (a ?? 0) * 0.2); };
   const whoP = people.find(p => p.id === who) || S.me;
@@ -1971,7 +1977,7 @@ async function viewWork(main) {
   const signed = {};
   const dayPhotos = photos.filter(f => f.user_id === who && f.day === S.wkDay);
   if (dayPhotos.length) { try { const { data } = await sb.storage.from("work-photos").createSignedUrls(dayPhotos.map(f => f.path), 3600); (data || []).forEach(x => signed[x.path] = x.signedUrl); } catch {} }
-  const ring = () => { const p = todayPct(); main.querySelector("#wkring").style.setProperty("--p", p); main.querySelector("#wkringv").textContent = BN(p) + "%"; };
+  const ring = () => { const p = todayPct(); main.querySelector("#wkring").style.setProperty("--p", p ?? 0); main.querySelector("#wkringv").textContent = p == null ? "—" : BN(p) + "%"; };
   // কার্ডের সংখ্যা আর দাগ জায়গায় বদলানো (পুরো পাতা আবার না এনে)
   const paint = (el, it) => {
     if (["pack", "pack_err", "pack_set"].includes(it.kind)) {
