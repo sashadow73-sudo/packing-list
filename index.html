@@ -1578,6 +1578,10 @@ async function viewAttendance(main, stGiven) {
     main.querySelector("#m_save").onclick = async () => {
       const d = md.value, ti = main.querySelector("#m_in").value, to = main.querySelector("#m_out").value;
       if (!d || !ti) return notify("তারিখ আর আসার সময় দিন");
+      // AM/PM ভুল ধরা: আসা বা লাঞ্চ রাত ৮টার পরে / ভোর ৬টার আগে, বা যাওয়া আসার আগে হলে জিজ্ঞেস করি
+      const hh = (t) => t ? +t.split(":")[0] : null, odd = [["আসা", ti], ["লাঞ্চে বের", main.querySelector("#m_lo").value], ["লাঞ্চ থেকে ফেরা", main.querySelector("#m_li").value]].filter(([, t]) => t && (hh(t) >= 20 || hh(t) < 6));
+      if (to && to < ti) return notify("যাওয়ার সময় আসার সময়ের আগে হয়েছে — AM/PM ঠিক আছে কিনা দেখুন");
+      if (odd.length && !await ask(`${odd.map(([n, t]) => `${n}: ${t12(t)}`).join(", ")} — রাতের সময় দিয়েছেন। AM/PM ঠিক আছে তো?`)) return;
       try { await q(sb.from("pl_att_days").upsert({ user_id: p.id, day: d, in_at: iso(d, ti), out_at: iso(d, to), lunch_out_at: iso(d, main.querySelector("#m_lo").value), lunch_in_at: iso(d, main.querySelector("#m_li").value), manual: true, forgot: main.querySelector("#m_forgot").checked, note: main.querySelector("#m_note").value.trim() || null, net_label: "হাতে" })); main.querySelector("#manbox").innerHTML = ""; wkToast("✅ সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
     };
     main.querySelector("#m_del").onclick = async () => { if (!await ask("ওই দিনের হাজিরা মুছবেন?")) return; try { await q(sb.from("pl_att_days").delete().eq("user_id", p.id).eq("day", md.value)); main.querySelector("#manbox").innerHTML = ""; wkToast("মুছে ফেলা হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); } };
