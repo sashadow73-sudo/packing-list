@@ -443,7 +443,8 @@
   .exsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
   .exsum>div{border:1px solid var(--line);border-radius:12px;padding:9px 12px;display:flex;flex-direction:column;gap:2px} .exsum span{font-size:12.5px;color:var(--mute)} .exsum b{font-size:18px} .exsum .warn{background:color-mix(in srgb,#ef4444 8%,transparent);border-color:color-mix(in srgb,#ef4444 30%,transparent)}
   .seg{display:inline-flex;flex-wrap:wrap;gap:4px} .seg button{border:1px solid var(--line);background:transparent;border-radius:99px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer;color:inherit} .seg button.on{background:var(--pri);border-color:var(--pri);color:#fff} .seg button b{font-weight:700;opacity:.8}
-  .exc{padding:14px 16px} .exc.done{opacity:.75} .exh{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .exk{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:#ede9fe;color:#5b21b6} .exk.refund{background:#fee2e2;color:#991b1b}
+  .exc{padding:14px 16px} .exc.done{opacity:.75} .exh{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .exk{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:#ede9fe;color:#5b21b6} .exk.refund{background:#fee2e2;color:#991b1b} .exk.cancel{background:#e0f2fe;color:#075985}
+  .webstrip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;padding:10px 16px;margin-bottom:12px;background:#fff7ed;border:1px solid #fed7aa} .webstrip.ok{background:#f0fdf4;border-color:#bbf7d0}
   .exw{margin-top:4px;font-size:14px}
   .exg{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px} .exg>div{background:color-mix(in srgb,var(--pri) 5%,transparent);border-radius:10px;padding:8px 11px;display:flex;flex-direction:column;gap:2px} .exg span{font-size:12px;color:var(--mute)} .exg em{font-style:normal;font-size:13px} .exg .exmoney{background:color-mix(in srgb,#16a34a 9%,transparent)}
   .exchk{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px} .exchk label{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;cursor:pointer} .exchk input{width:18px;height:18px;margin:0} .exchk small{color:var(--mute)}
@@ -451,7 +452,7 @@
   .exloc select{width:auto;padding:3px 8px;font-size:13px;margin-left:4px} .exchk label.dis{opacity:.5} .exok{display:inline-flex;align-items:center;gap:6px;color:#166534;font-weight:600;font-size:14px} .exok small{color:var(--mute);font-weight:400} .exwait{font-size:13px}
   .exc.ro .exchk input,.exc.ro .exchk select{pointer-events:none;opacity:.6}
   .exn{margin-top:6px;font-size:13px} .exa{margin-top:10px;gap:6px;flex-wrap:wrap} .cg-chip.ok{background:#dcfce7;color:#166534}
-  .exkind{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px} .exkind button{border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:center;font-weight:600} .exkind small{font-weight:400;font-size:12px;opacity:.85}
+  .exkind{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px} .exkind button{border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:center;font-weight:600} .exkind small{font-weight:400;font-size:12px;opacity:.85}
   .exsec{font-weight:700;margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
   .excalc{background:color-mix(in srgb,#16a34a 10%,transparent);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.7}
   @media (max-width:640px){.exkind small{display:none}}
@@ -1605,7 +1606,7 @@ async function viewAttendance(main, stGiven) {
 
 // ---------- দৈনিক কাজ ----------
 // প্রত্যেকের আলাদা কাজের ঘর (pl_work_items) — অ্যাডমিন টার্গেট ও নম্বর বসান; কর্মচারী শুধু আজকের কাজ জমা দেয়
-const WK_KIND = { links: "🔗 পোস্টের লিংক", ids: "🧾 অর্ডার নম্বর", count: "🔢 সংখ্যা / টাকা", photos: "📷 ছবি আপলোড", check: "☑️ হয়েছে / হয়নি", team: "👥 দলের লক্ষ্য (টাকা)" };
+const WK_KIND = { auto_rcv: "🤖 মাল মেলানো (প্যাকিং লিস্ট থেকে নিজে)", auto_web: "🤖 ওয়েবসাইটে তোলা (লট থেকে নিজে)", auto_ret: "🤖 ফেরত মাল স্টকে তোলা (এক্সচেঞ্জ থেকে নিজে)", rating: "⭐ অ্যাডমিনের তারা (সপ্তাহে)", links: "🔗 পোস্টের লিংক", ids: "🧾 অর্ডার নম্বর", count: "🔢 সংখ্যা / টাকা", photos: "📷 ছবি আপলোড", check: "☑️ হয়েছে / হয়নি", team: "👥 দলের লক্ষ্য (টাকা)" };
 const WK_PF = { fb: "Facebook", ig: "Instagram", yt: "YouTube", tt: "TikTok" };
 const WK_PFI = { fb: "🟦", ig: "🟪", yt: "🟥", tt: "⬛", web: "🌐", id: "🧾" };
 const WK_TPL = {
@@ -1686,6 +1687,13 @@ async function viewWork(main) {
   // প্রথমবার এমন কাউকে দেখাও যার কাজের ঘর আছে
   if (adm && S.wkAuto && !items.some(i => i.user_id === who)) { const f = people.find(p => items.some(i => i.user_id === p.id)); if (f) { who = S.wkWho = f.id; } }
   S.wkAuto = false;
+  // প্যাকিং লিস্ট আর এক্সচেঞ্জ পাতা থেকে নিজে থেকে হিসাব (মাল মেলানো, ওয়েবসাইটে তোলা, ফেরত মাল)
+  const hasAuto = items.some(i => String(i.kind).startsWith("auto_"));
+  const aFrom = wkAddDays(mFrom, -10);
+  const [aLots, aEx] = hasAuto ? await Promise.all([
+    q(sb.from("pl_lots").select("id,serial,title,lot_no,brand,status,arrived_at,received_at,received_by,web_at,web_by").or(`arrived_at.gte.${aFrom},received_at.gte.${aFrom}`)).catch(() => []),
+    q(sb.from("pl_exchanges").select("id,kind,brand,orig_order_no,return_items,return_qty,return_received,received_at,web_restocked,restocked_at,restocked_by").gte("received_at", aFrom)).catch(() => []),
+  ]) : [[], []];
   const teamKeys = [...new Set(items.filter(i => i.kind === "team" && i.team).map(i => i.team))];
   const teamRows = teamKeys.length ? await q(sb.from("pl_work_team").select("*").in("team", teamKeys).gte("day", qFrom).lte("day", qTo)) : [];
   const teamRow = (it, d) => teamRows.find(r => r.team === it.team && r.day === d);
@@ -1693,6 +1701,25 @@ async function viewWork(main) {
   const doneOn = (it, d) => it.kind === "team" ? num(teamRow(it, d)?.value) : it.kind === "links" || it.kind === "ids" ? links.filter(l => l.item_id === it.id && l.day === d).length
     : it.kind === "photos" ? photos.filter(f => f.item_id === it.id && f.day === d).length
     : num(ents.find(e => e.item_id === it.id && e.day === d)?.value);
+  const isAuto = (i) => String(i.kind).startsWith("auto_");
+  const dday = (iso) => iso ? attDay(new Date(iso)) : null;
+  const dgap = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+  // এই মাসে কতগুলো কাজ এসেছে, তার কতগুলো সময়মতো এই মানুষটা শেষ করেছে
+  const autoStat = (it) => {
+    const uid = it.user_id, br = (people.find(p => p.id === uid) || S.me).brand, due = it.due_days ?? 1;
+    const P0 = [mFrom, cfg.start_day || mFrom].sort().reverse()[0], P1 = [mTo, today].sort()[0];
+    const inP = (d) => d && d >= P0 && d <= P1, okB = (b) => !br || b === br;
+    let src = [];
+    if (it.kind === "auto_rcv") src = aLots.filter(l => okB(l.brand) && inP(dday(l.arrived_at))).map(l => ({ s: dday(l.arrived_at), e: l.received_at && l.received_by === uid ? dday(l.received_at) : null, other: l.received_at && l.received_by !== uid, label: `লট ${l.serial ? "#" + l.serial : ""} ${l.title || l.lot_no || ""}`.trim() }));
+    if (it.kind === "auto_web") src = aLots.filter(l => okB(l.brand) && inP(dday(l.received_at))).map(l => ({ s: dday(l.received_at), e: l.web_at && l.web_by === uid ? dday(l.web_at) : null, other: l.web_at && l.web_by !== uid, label: `লট ${l.serial ? "#" + l.serial : ""} ${l.title || l.lot_no || ""}`.trim() }));
+    if (it.kind === "auto_ret") src = aEx.filter(x => okB(x.brand) && x.return_received && inP(dday(x.received_at))).map(x => ({ s: dday(x.received_at), e: x.web_restocked && x.restocked_by === uid ? dday(x.restocked_at) : null, other: x.web_restocked && x.restocked_by !== uid, label: `${EXK[x.kind] || ""} #${x.orig_order_no} · ${x.return_qty || 1} পিস` }));
+    const done = src.filter(u => u.e && dgap(u.s, u.e) <= due).length;
+    const late = src.filter(u => u.e && dgap(u.s, u.e) > due).length;
+    const waiting = src.filter(u => !u.e && !u.other && dgap(u.s, today) <= due);   // এখনো সময় আছে — গোনা হবে না
+    const pending = src.filter(u => !u.e && !u.other);
+    const units = src.length - waiting.length;
+    return { units, done, late, pending, waiting, ratio: units ? done / units : null };
+  };
   const doneWeek = (it, d) => { const s = wkWeekStart(d); let t = 0; for (let i = 0; i < 7; i++) t += doneOn(it, wkAddDays(s, i)); return t; };
   // দলের লক্ষ্যে ঘাটতি পরের দিনের বাড়তি দিয়ে পূরণ হয় (মাসের ভেতরে, সবচেয়ে কাছের আগের দিন আগে)
   const effMemo = {};
@@ -1717,10 +1744,11 @@ async function viewWork(main) {
     for (let k = 1; k <= mEnd; k++) {
       const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break;
       if (!workDay(d)) continue;
-      its.filter(i => i.period === "day").forEach(i => { possible += i.points; const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1); earned += i.points * Math.min(1, r); });
+      its.filter(i => i.period === "day" && !isAuto(i) && i.kind !== "rating").forEach(i => { possible += i.points; const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1); earned += i.points * Math.min(1, r); });
       weeks.add(wkWeekStart(d));
     }
-    weeks.forEach(w => its.filter(i => i.period === "week").forEach(i => { possible += i.points; earned += i.points * Math.min(1, doneWeek(i, w) / (num(i.target) || 1)); }));
+    weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i)) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; possible += i.points; earned += i.points * Math.min(1, doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1)); }));
+    its.filter(isAuto).forEach(i => { const a = autoStat(i); if (a.ratio == null) return; possible += i.points; earned += i.points * a.ratio; });
     return possible ? Math.round(earned / possible * 100) : null;
   };
   const attScore = (uid) => {
@@ -1742,11 +1770,11 @@ async function viewWork(main) {
   const WK_G = { post: ["📣 সোশ্যাল মিডিয়ার কাজ", "post"], order: ["🛒 অর্ডারের কাজ", "order"], web: ["🌐 ওয়েবসাইটের কাজ", "post"], store: ["📦 গুদামের কাজ", "order"], office: ["🧾 অফিসের কাজ", "order"] };
   const grpOf = (i) => WK_G[i.grp] ? i.grp : (["links", "photos"].includes(i.kind) ? "post" : "order");
   const gcls = (i) => "g-" + WK_G[grpOf(i)][1];
-  const prog = (i, d) => i.period === "week" ? doneWeek(i, d) / (num(i.target) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
-  const KIND_ICON = { links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
+  const prog = (i, d) => isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (doneWeek(i, d) ? doneWeek(i, d) / 5 : null) : i.period === "week" ? doneWeek(i, d) / (num(i.target) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
+  const KIND_ICON = { auto_rcv: ["📦", "#ffedd5"], auto_web: ["🌐", "#e0e7ff"], auto_ret: ["↩️", "#e0f2fe"], rating: ["⭐", "#fef9c3"], links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
   const iconOf = (it) => it.kind === "links" && (it.platforms || [])[0] ? { fb: ["f", "#1877f2"], ig: ["◎", "#d62976"], yt: ["▶", "#ff0000"], tt: ["♪", "#111"] }[it.platforms[0]] : null;
   const todayPct = () => {
-    const its = myItems.filter(i => i.active && i.points > 0);
+    const its = myItems.filter(i => i.active && i.points > 0 && prog(i, S.wkDay) != null);
     const tot = its.reduce((a, i) => a + i.points, 0);
     return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, S.wkDay)), 0) / tot * 100) : 0;
   };
@@ -1794,6 +1822,7 @@ async function viewWork(main) {
     .wkc .ico{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:20px;flex:none;font-weight:900}
     .wkc .tt{font-weight:700;font-size:15px;line-height:1.3} .wkc .meta{font-size:12px;color:#64748b;margin-top:2px}
     .wkc .ok{margin-left:auto;background:#10b981;color:#fff;border-radius:99px;font-size:12px;font-weight:700;padding:3px 9px;flex:none}
+    .wkstars{display:flex;gap:6px} .wkstars button{border:0;background:#f1f5f9;border-radius:10px;width:42px;height:42px;font-size:22px;color:#cbd5e1;cursor:pointer} .wkstars button.on{color:#eab308;background:#fef9c3} .wkstars button:hover{transform:scale(1.08)}
     .wkc .num{display:flex;align-items:baseline;gap:6px;font-family:"Noto Sans Bengali","Hind Siliguri",sans-serif} .wkc .num b{font-size:30px;font-weight:700;line-height:1} .wkc .num span{color:#475569;font-weight:600;font-size:19px} .wkc .num small{font-size:12.5px;color:#94a3b8;font-weight:500;margin-left:2px}
     .wkc .bar{height:8px;border-radius:99px;background:#eef2f7;overflow:hidden} .wkc .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#f87171,#fb923c);transition:width .4s}
     .wkc .bar.mid i{background:linear-gradient(90deg,#fbbf24,#f59e0b)} .wkc .bar.full i{background:linear-gradient(90deg,#34d399,#10b981)}
@@ -1900,7 +1929,8 @@ async function viewWork(main) {
             <select data-f="platforms" class="pill" style="${i.kind === "links" ? "" : "display:none"}"><option value="">যেকোনো সাইট</option>${Object.entries(WK_PF).map(([k, v]) => `<option value="${k}" ${(i.platforms || [])[0] === k ? "selected" : ""}>${v}</option>`).join("")}</select>
             ${i.kind === "team" ? `<input data-f="team" class="pill" value="${esc(i.team || "")}" placeholder="দলের নাম" title="একই দলের নাম দিলে সবার ঘরে একই অঙ্ক" style="width:120px"><label class="pill chk" title="দলের টাকা শুধু প্রধান লিখতে পারবে"><input data-f="lead" type="checkbox" ${i.lead ? "checked" : ""}> 👑 প্রধান</label>` : ""}</div></div>
           <label class="fld"><span>ভাগ</span><select data-f="grp">${Object.keys(WK_G).map(k => `<option value="${k}" ${grpOf(i) === k ? "selected" : ""}>${WK_G[k][0].split(" ").slice(1, 2).join("")}</option>`).join("")}</select></label>
-          <label class="fld"><span>টার্গেট</span><input data-f="target" type="number" min="0" value="${num(i.target)}"></label>
+          ${String(i.kind).startsWith("auto_") ? `<label class="fld"><span>কত দিনের মধ্যে</span><input data-f="due" type="number" min="0" max="30" value="${i.due_days ?? 1}"></label>` : ""}
+          <label class="fld" title="০ দিলে টার্গেট নেই — শুধু হিসাব থাকবে"><span>টার্গেট (০ = নেই)</span><input data-f="target" type="number" min="0" value="${num(i.target)}"></label>
           <label class="fld"><span>কখন</span><select data-f="period"><option value="day" ${i.period === "day" ? "selected" : ""}>দিনে</option><option value="week" ${i.period === "week" ? "selected" : ""}>সপ্তাহে</option></select></label>
           <label class="fld pts"><span>নম্বর</span><input data-f="points" type="number" min="0" value="${i.points}"></label>
           <label class="sw" title="চালু / বন্ধ"><input data-f="active" type="checkbox" ${i.active ? "checked" : ""}><i></i></label>
@@ -1919,6 +1949,23 @@ async function viewWork(main) {
   const ring = () => { const p = todayPct(); main.querySelector("#wkring").style.setProperty("--p", p); main.querySelector("#wkringv").textContent = BN(p) + "%"; };
   // কার্ডের সংখ্যা আর দাগ জায়গায় বদলানো (পুরো পাতা আবার না এনে)
   const paint = (el, it) => {
+    if (isAuto(it)) {
+      const a = autoStat(it), pct = a.ratio == null ? null : Math.round(a.ratio * 100);
+      el.querySelector("[data-num]").innerHTML = a.units ? `<b>${BN(pct)}%</b><span>${BN(a.done)} / ${BN(a.units)}<small>এই মাসে সময়মতো</small></span>` : `<b>—</b><span><small>${a.waiting.length ? "সময় আছে, এখনো গোনা শুরু হয়নি" : "এই মাসে এখনো কিছু আসেনি"}</small></span>`;
+      const bar = el.querySelector(".bar"); bar.className = "bar " + (pct >= 90 ? "full" : pct >= 60 ? "mid" : ""); bar.firstElementChild.style.width = (pct || 0) + "%";
+      el.classList.toggle("done", pct != null && pct >= 100 && it.points > 0);
+      el.querySelector("[data-ok]").style.display = pct != null && pct >= 100 ? "" : "none";
+      return;
+    }
+    const noT = it.kind !== "team" && it.kind !== "rating" && !num(it.target);   // টার্গেট ০ = টার্গেট নেই, শুধু হিসাব
+    if (noT || it.kind === "rating") {
+      const d = it.period === "week" || it.kind === "rating" ? doneWeek(it, S.wkDay) : doneOn(it, S.wkDay);
+      el.querySelector("[data-num]").innerHTML = it.kind === "rating" ? `<b style="color:#ca8a04">${d ? "★".repeat(d) : "—"}</b><span>${d ? BN(d) + " / ৫" : ""}<small>${d ? "তারা" : "এখনো তারা দেওয়া হয়নি"}</small></span>` : `<b>${BN(d)}</b><span><small>${it.period === "week" ? "এই সপ্তাহে · " : "আজ · "}টার্গেট নেই, শুধু হিসাব</small></span>`;
+      const bar = el.querySelector(".bar"); if (noT) bar.style.display = "none"; else { bar.className = "bar " + (d >= 4 ? "full" : d >= 3 ? "mid" : ""); bar.firstElementChild.style.width = Math.round(d / 5 * 100) + "%"; }
+      el.classList.toggle("done", it.kind === "rating" && d >= 4);
+      el.querySelector("[data-ok]").style.display = it.kind === "rating" && d >= 4 ? "" : "none";
+      return;
+    }
     const d = it.period === "week" ? doneWeek(it, S.wkDay) : doneOn(it, S.wkDay), tg = tgtOn(it, S.wkDay) || 1, pct = Math.min(100, Math.round(d / tg * 100));
     const money = it.kind === "team" || (it.kind === "count" && tg >= 1000);
     el.querySelector("[data-num]").innerHTML = `<b>${money ? tkf(d) : BN(d)}</b><span>/ ${money ? tkf(tg) : BN(tg)}<small>টার্গেট</small></span>`;
@@ -1930,7 +1977,7 @@ async function viewWork(main) {
   const flash = (el) => { const s = el.querySelector(".wksaved"); if (!s) return; s.classList.add("on"); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove("on"), 1400); };
   // দুই ভাগ: সোশ্যাল মিডিয়ার কাজ আর অর্ডারের কাজ — প্রতিটা ভাগের আজকের % আলাদা
   const isPost = (i) => ["links", "photos"].includes(i.kind);
-  const groupPct = (L) => { const its = L.filter(i => i.points > 0), tot = its.reduce((a, i) => a + i.points, 0); return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, S.wkDay)), 0) / tot * 100) : null; };
+  const groupPct = (L) => { const its = L.filter(i => i.points > 0 && prog(i, S.wkDay) != null), tot = its.reduce((a, i) => a + i.points, 0); return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, S.wkDay)), 0) / tot * 100) : null; };
   const actItems = myItems.filter(i => i.active);
   const groups = Object.keys(WK_G).map(k => [k, WK_G[k][0], actItems.filter(i => grpOf(i) === k)]).filter(g => g[2].length);
   const secHead = (key, title, L) => { const h = document.createElement("div"); h.className = "wkgh g-" + WK_G[key][1]; h.dataset.g = key; h.innerHTML = `<b>${title}</b><span class="c">${BN(L.length)}টা কাজ</span><span class="p" data-gp></span>`; return h; };
@@ -1948,7 +1995,25 @@ async function viewWork(main) {
         <span class="ok" data-ok>✓ পূরণ</span></div>
       <div class="mid"><div class="num" data-num></div><div class="bar"><i></i></div></div><div data-body></div><div class="wksaved">✓ সেভ হয়েছে</div>`;
     const body = el.querySelector("[data-body]");
-    if (it.kind === "links" || it.kind === "ids") {
+    if (isAuto(it)) {
+      const a = autoStat(it), due = it.due_days ?? 1;
+      const rule = { auto_rcv: `লট পৌঁছানোর ${BN(due)} দিনের মধ্যে "মাল মেলান" করতে হবে`, auto_web: `মাল মেলানোর ${BN(due)} দিনের মধ্যে লটে "ওয়েবসাইটে তোলা হয়েছে" চাপতে হবে`, auto_ret: `ফেরত মাল পৌঁছানোর ${BN(due)} দিনের মধ্যে এক্সচেঞ্জ পাতায় "ওয়েবসাইটে তোলা" টিক দিতে হবে` }[it.kind];
+      body.innerHTML = `<div class="mute" style="font-size:12.5px">🤖 নিজে থেকে গোনা হয় · ${rule}</div>${a.late ? `<div style="font-size:12.5px;color:#b45309;margin-top:4px">⏰ দেরিতে শেষ: ${BN(a.late)}টা</div>` : ""}${a.pending.length ? `<div style="margin-top:6px;font-size:12.5px"><b>বাকি আছে:</b>${a.pending.slice(0, 5).map(u => `<div>⏳ ${esc(u.label)} <span class="mute">· ${BN(dgap(u.s, today))} দিন</span></div>`).join("")}${a.pending.length > 5 ? `<div class="mute">আরও ${BN(a.pending.length - 5)}টা…</div>` : ""}</div>` : ""}`;
+    } else if (it.kind === "rating") {
+      const ws = wkWeekStart(S.wkDay), cur = doneWeek(it, S.wkDay), canRate = isAdmin() && who !== S.me.id;
+      body.innerHTML = canRate ? `<div class="wkstars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${n <= cur ? "on" : ""}">★</button>`).join("")}</div><div class="mute" style="font-size:12px;margin-top:4px">এই সপ্তাহের কাজ দেখে তারা দিন</div>`
+        : `<div class="mute" style="font-size:12.5px">সপ্তাহ শেষে অ্যাডমিন কাজ দেখে ১–৫ তারা দেবেন</div>`;
+      body.querySelectorAll("[data-star]").forEach(b => b.onclick = async () => {
+        const v = +b.dataset.star;
+        try {
+          await q(sb.from("pl_work_entries").delete().eq("item_id", it.id).gte("day", ws).lte("day", wkAddDays(ws, 6)).neq("day", ws));
+          const row = { item_id: it.id, user_id: who, day: ws, value: v, updated_at: new Date().toISOString() };
+          await q(sb.from("pl_work_entries").upsert(row));
+          for (let k = ents.length - 1; k >= 0; k--) if (ents[k].item_id === it.id && ents[k].day >= ws && ents[k].day <= wkAddDays(ws, 6)) ents.splice(k, 1);
+          ents.push(row); body.querySelectorAll("[data-star]").forEach(x => x.classList.toggle("on", +x.dataset.star <= v)); paint(el, it); flash(el);
+        } catch (e) { notify(e.message); }
+      });
+    } else if (it.kind === "links" || it.kind === "ids") {
       const mine = links.filter(l => l.item_id === it.id && l.day === S.wkDay);
       body.innerHTML = `${mine.length ? `<div class="wkchips" style="margin-bottom:10px">${mine.map(l => `<div class="wkchip"><span>${WK_PFI[l.platform] || "🔗"}</span>${it.kind === "ids" ? `<b style="flex:1">${esc(l.url)}</b>` : `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url.replace(/^https?:\/\/(www\.)?/, ""))}</a>`}${canEdit ? `<button class="x" data-dl="${l.id}" title="মুছুন">✕</button>` : ""}</div>`).join("")}</div>` : ""}
         ${canEdit ? `<div class="wkadd"><textarea rows="1" placeholder="${it.kind === "ids" ? "অর্ডার নম্বর দিন" : "লিংক পেস্ট করুন"}"></textarea><button data-addl>যোগ</button></div>` : ""}`;
@@ -2074,7 +2139,7 @@ async function viewWork(main) {
         const kind = f("kind").value, teamName = (f("team")?.value || "").trim() || "team-" + who.slice(0, 6);
         let leadV = false;
         if (kind === "team") { leadV = (f("lead") ? f("lead").checked : false) || (!items.some(i => i.id !== id && i.team === teamName && i.lead) && !leadTeams.has(teamName)); if (leadV) leadTeams.add(teamName); }
-        await q(sb.from("pl_work_items").update({ lead: leadV, title: f("title").value.trim() || "কাজ", kind, platforms: f("platforms").value ? [f("platforms").value] : [], target: Math.max(0, num(f("target").value)), period: f("period").value, grp: f("grp")?.value || null, points: Math.max(0, Math.round(num(f("points").value))), active: f("active").checked, ...(kind === "team" ? { team: teamName } : {}) }).eq("id", id));
+        await q(sb.from("pl_work_items").update({ lead: leadV, title: f("title").value.trim() || "কাজ", kind, platforms: f("platforms").value ? [f("platforms").value] : [], target: kind === "rating" ? 5 : Math.max(0, num(f("target").value)), period: kind === "rating" ? "week" : f("period").value, ...(f("due") ? { due_days: Math.max(0, Math.round(num(f("due").value))) } : {}), grp: f("grp")?.value || null, points: Math.max(0, Math.round(num(f("points").value))), active: f("active").checked, ...(kind === "team" ? { team: teamName } : {}) }).eq("id", id));
       }
       S.wkEditOpen = false; await viewWork(main); wkToast(`✓ ${rows.length}টা ঘর সেভ হয়েছে`);
     } catch (e) { sa.disabled = false; sa.textContent = "💾 সব সেভ করুন"; notify(e.message); }
@@ -2221,6 +2286,9 @@ async function viewLot(main) {
     ${!adm && kidoReviewer(lot) ? `<span class="ro-chip">👁️ শুধু দেখা ও লক করা</span>` : ""}
   </div>
   ${lockBanner(lot)}
+  ${lot.received_at && (isAdmin() || fullNav()) ? `<div class="card no-print webstrip ${lot.web_at ? "ok" : ""}">${lot.web_at
+    ? `<span>🌐 <b>ওয়েবসাইটে তোলা হয়েছে</b> <span class="mute">· ${esc(lot.web_by_name || "")} · ${new Date(lot.web_at).toLocaleDateString("bn-BD", { day: "numeric", month: "long" })}</span></span>${isAdmin() ? `<button class="btn ghost sm" id="webundo">বাতিল</button>` : ""}`
+    : `<span>🌐 এই লটের প্রোডাক্ট এখনো ওয়েবসাইটে তোলা হয়নি <span class="mute">· মাল মেলানো ${new Date(lot.received_at).toLocaleDateString("bn-BD", { day: "numeric", month: "long" })}</span></span><button class="btn sm" id="webdone">✅ ওয়েবসাইটে তোলা হয়েছে</button>`}</div>` : ""}
   ${lotTabs(LT, adm, seeP)}
   <div class="card" id="pl" style="${LT !== "pl" ? "display:none" : ""}">
     <div class="row">
@@ -2257,6 +2325,9 @@ async function viewLot(main) {
   ${seeP ? pricingHtml(P, lotCost, LT !== "price", lot._cg) : ""}${adm ? payHtml(P, pays, LT !== "pay") : ""}`;
 
   main.querySelector("#back").onclick = () => go("lots");
+  const wd = main.querySelector("#webdone"), wu = main.querySelector("#webundo");
+  if (wd) wd.onclick = async () => { if (!await ask("এই লটের সব প্রোডাক্ট ওয়েবসাইটে তোলা শেষ?")) return; try { await q(sb.rpc("pl_mark_web", { p_lot: lot.id, p_done: true })); viewLot(main); } catch (e) { notify(e.message); } };
+  if (wu) wu.onclick = async () => { try { await q(sb.rpc("pl_mark_web", { p_lot: lot.id, p_done: false })); viewLot(main); } catch (e) { notify(e.message); } };
   bindLotTabs(main);
   bindLock(main, lot);
   if (lot.locked || !adm) { main.querySelectorAll("#pricing input, #pricing select, #pricing button, #status").forEach(e => e.disabled = true); }
@@ -3322,7 +3393,7 @@ function supForm(m) {
 
 
 // ---------- এক্সচেঞ্জ / রিটার্ন খাতা ----------
-const EXK = { exchange: "🔄 এক্সচেঞ্জ", refund: "💸 টাকা ফেরত" };
+const EXK = { exchange: "🔄 এক্সচেঞ্জ", refund: "💸 টাকা ফেরত", cancel: "📦 ক্যানসেল পার্সেল" };
 const EXM = ["বিকাশ", "নগদ", "রকেট", "ব্যাংক", "ক্যাশ"];
 const EXL = ["কুরিয়ারে আসছে", "অফিসে", "গোডাউনে", "দোকানে"];
 const exQ = (r) => Math.max(1, +r.return_qty || 1);
@@ -3331,6 +3402,7 @@ const exApprover = () => isAdmin() && (!S.me.brand || S.me.brand === "Zapai");
 const exCanEdit = (r) => isSuper() || r.brand === S.me.brand;
 function exCalc(r) {
   const rv = +r.return_value || 0, na = +r.new_order_amount || 0;
+  if (r.kind === "cancel") return { refund: 0, paidShow: 0, cod: 0 };   // কুরিয়ার থেকে ফেরত — টাকার হিসাব নেই
   if (r.kind === "refund") return { refund: r.refund_amount != null && r.refund_amount !== "" ? +r.refund_amount : rv, paidShow: 0, cod: 0 };
   const diff = na - rv;
   return { paidShow: Math.min(rv, na), cod: Math.max(diff, 0), refund: diff < 0 ? -diff : 0 };
@@ -3383,6 +3455,7 @@ async function viewExchange(main) {
       <div class="${cnt.appr ? "warn2" : ""}"><span>✔️ অনুমোদন বাকি</span><b>${cnt.appr}টা</b></div>
       <div><span>এই মাসে এক্সচেঞ্জ</span><b>${M.filter(r => r.kind === "exchange").length}টা</b></div>
       <div><span>এই মাসে রিটার্ন</span><b>${M.filter(r => r.kind === "refund").length}টা</b></div>
+      <div><span>এই মাসে ক্যানসেল পার্সেল</span><b>${M.filter(r => r.kind === "cancel").length}টা</b></div>
       <div><span>এই মাসে টাকা ফেরত দেওয়া</span><b>${tk(refundM)}</b></div>
       <div class="${cnt.ref ? "warn" : ""}"><span>টাকা ফেরত বাকি</span><b>${tk(B.filter(r => td(r).includes("ref")).reduce((a, r) => a + exCalc(r).refund, 0))}</b></div>`;
     const L = B.filter(r => S.ex.f === "all" ? true : S.ex.f === "done" ? !td(r).length : S.ex.f === "open" ? td(r).length : td(r).includes(S.ex.f));
@@ -3396,7 +3469,7 @@ async function viewExchange(main) {
         ${r.customer_name || r.phone ? `<div class="exw">${esc(r.customer_name || "")}${r.phone ? ` · <a href="tel:${esc(r.phone)}">📞 ${esc(r.phone)}</a>` : ""}</div>` : ""}
         <div class="exg">
           <div><span>ফেরত আসছে · ${exQ(r)} পিস</span><b>${esc(r.return_items || "—")}</b><em>${tk(+r.return_value || 0)}${r.reason ? " · " + esc(r.reason) : ""}</em></div>
-          ${r.kind === "exchange" ? `<div><span>নতুন পাঠানো হচ্ছে</span><b>${esc(r.new_items || "—")}</b><em>${r.new_order_amount != null ? tk(r.new_order_amount) : "দাম লেখা নেই"}</em></div>
+          ${r.kind === "cancel" ? "" : r.kind === "exchange" ? `<div><span>নতুন পাঠানো হচ্ছে</span><b>${esc(r.new_items || "—")}</b><em>${r.new_order_amount != null ? tk(r.new_order_amount) : "দাম লেখা নেই"}</em></div>
           <div class="exmoney"><span>নতুন ইনভয়েসে</span><b>Paid ${tk(c.paidShow)}</b><em>${c.cod ? `COD-তে নেবেন <b>${tk(c.cod)}</b>` : "COD ৳0"}${c.refund ? ` · ফেরত দিতে হবে <b>${tk(c.refund)}</b>` : ""}</em></div>`
           : `<div class="exmoney"><span>টাকা ফেরত</span><b>${tk(c.refund)}</b><em>${esc([r.refund_method, r.refund_to].filter(Boolean).join(" · ") || "কোথায় দেবেন লেখা নেই")}</em></div>`}
         </div>
@@ -3458,8 +3531,8 @@ function exForm(m) {
   const brands = isSuper() ? ["Zapai", "Kido"] : [S.me.brand];
   let kind = m.kind || "exchange";
   ov.innerHTML = `<div class="mbox" style="max-width:620px">
-    <h2>${m.id ? "✏️ এডিট" : "➕ নতুন এক্সচেঞ্জ / রিটার্ন"}</h2>
-    <div class="seg exkind" id="x-kind"><button type="button" data-k="exchange">🔄 এক্সচেঞ্জ<small>অন্য পণ্য / সাইজ পাঠানো হবে</small></button><button type="button" data-k="refund">💸 শুধু টাকা ফেরত<small>পণ্য ফেরত, টাকা দিতে হবে</small></button></div>
+    <h2>${m.id ? "✏️ এডিট" : "➕ নতুন এক্সচেঞ্জ / রিটার্ন / ক্যানসেল"}</h2>
+    <div class="seg exkind" id="x-kind"><button type="button" data-k="exchange">🔄 এক্সচেঞ্জ<small>অন্য পণ্য / সাইজ পাঠানো হবে</small></button><button type="button" data-k="refund">💸 শুধু টাকা ফেরত<small>পণ্য ফেরত, টাকা দিতে হবে</small></button><button type="button" data-k="cancel">📦 ক্যানসেল পার্সেল<small>কুরিয়ার থেকে ফেরত, গুনে স্টকে তুলতে হবে</small></button></div>
     <div class="grid supf">
       <div><label>ব্র্যান্ড</label><select id="x-brand">${brands.map(b => `<option ${m.brand === b ? "selected" : ""}>${b}</option>`).join("")}</select></div>
       <div><label>কারণ</label><input id="x-reason" list="x-reasons" value="${f("reason")}" placeholder="যেমন: সাইজ ছোট"><datalist id="x-reasons"><option>সাইজ ছোট</option><option>সাইজ বড়</option><option>রং পছন্দ হয়নি</option><option>ভুল পণ্য গেছে</option><option>ড্যামেজ / ত্রুটি</option></datalist></div>
@@ -3496,7 +3569,7 @@ function exForm(m) {
     const c = exCalc({ kind, return_value: numv("return_value"), new_order_amount: numv("new_order_amount"), refund_amount: numv("refund_amount") });
     ov.querySelectorAll(".rf-box").forEach(el => el.style.display = c.refund > 0 || kind === "refund" ? "" : "none");
     const rv = numv("return_value") || 0, na = numv("new_order_amount");
-    $("calc").innerHTML = kind === "exchange"
+    $("calc").innerHTML = kind === "cancel" ? `<span class="mute">পার্সেল এলে "📦 পণ্য ফেরত এসেছে" টিক দিন, খুলে গুনে তাকে রাখুন, তারপর ওয়েবসাইটে স্টক ঠিক করে "🌐 ওয়েবসাইটে তোলা" টিক দিন। দাম না দিলেও চলবে।</span>` : kind === "exchange"
       ? (na == null || !rv ? `<span class="mute">ফেরত পণ্যের দাম আর নতুন অর্ডারের দাম লিখলে হিসাব দেখাবে</span>`
         : `নতুন ইনভয়েসে <b>${tk(c.paidShow)} Paid</b> দেখান → কুরিয়ার <b>COD ${tk(c.cod)}</b> নেবে${c.refund ? `<br>নতুন পণ্যের দাম কম, তাই কাস্টমারকে <b>${tk(c.refund)} ফেরত</b> দিতে হবে` : ""}<br><span class="mute">ফেরত আসা পণ্যটা ${tk(rv)} সেল প্রাইসে ওয়েবসাইটে আবার এন্ট্রি দেবেন</span>`)
       : `কাস্টমারকে <b>${tk(c.refund)}</b> ফেরত দিতে হবে <span class="mute">· ফেরত আসা পণ্যটা ${tk(rv)} সেল প্রাইসে ওয়েবসাইটে এন্ট্রি দেবেন</span>`;
@@ -3508,7 +3581,7 @@ function exForm(m) {
   $("orig_order_no").focus();
   $("go").onclick = async (e) => {
     if (!val("orig_order_no")) return $("err").textContent = "আগের অর্ডার নম্বর লিখুন";
-    if (!val("return_items") || numv("return_value") == null) return $("err").textContent = "কোন পণ্য ফেরত আসছে আর তার দাম লিখুন";
+    if (!val("return_items") || (kind !== "cancel" && numv("return_value") == null)) return $("err").textContent = "কোন পণ্য ফেরত আসছে আর তার দাম লিখুন";
     const rec = { brand: val("brand"), kind, reason: val("reason"), orig_order_no: val("orig_order_no").replace(/^#/, ""), orig_order_amount: numv("orig_order_amount"), customer_name: val("customer_name"), phone: val("phone"),
       return_items: val("return_items"), return_value: numv("return_value") || 0, return_qty: Math.max(1, numv("return_qty") || 1), return_location: val("return_location"),
       new_order_no: kind === "exchange" ? val("new_order_no").replace(/^#/, "") : "", new_items: kind === "exchange" ? val("new_items") : "", new_order_amount: kind === "exchange" ? numv("new_order_amount") : null,
