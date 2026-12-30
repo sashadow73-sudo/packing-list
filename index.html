@@ -1951,27 +1951,28 @@ async function viewWork(main) {
     const mode = S.wkRankMode || "day";
     const attToday = (uid) => { const e = attEval(att.find(a => a.user_id === uid && a.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), today, H, attLv.find(x => x.user_id === uid && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * 100) : e.st === "absent" ? 0 : null; };
     const rows = people.filter(p => adm || items.some(x => x.user_id === p.id && x.active)).map(p => {
-      if (mode === "day") { const w = todayPctFor(p.id), a = attToday(p.id); return { p, w, a, t: w == null && a == null ? -1 : Math.round((w ?? 0) * 0.8 + (a ?? 0) * 0.2) }; }
-      return { p, w: score(p.id), a: attScore(p.id), t: monthTotal(p.id) ?? -1 };
-    }).sort((x, y) => adm ? y.t - x.t : nm(x.p).localeCompare(nm(y.p)));   // কর্মচারীরা সবার নম্বর দেখে, কিন্তু কে ১ম-২য় সেটা না
+      // কাজের নম্বর = কাজের % (১০০-র মধ্যে); হাজিরার নম্বর আলাদা (২০-র মধ্যে) — দুটো মেশানো হয় না
+      const w = mode === "day" ? todayPctFor(p.id) : score(p.id), a = mode === "day" ? attToday(p.id) : attScore(p.id);
+      return { p, w, a, t: w ?? -1 };
+    }).sort((x, y) => adm ? (y.t - x.t) || ((y.a ?? -1) - (x.a ?? -1)) : nm(x.p).localeCompare(nm(y.p)));   // কর্মচারীরা সবার নম্বর দেখে, কিন্তু কে ১ম-২য় সেটা না
     const bar = (v, c) => v == null ? `<span class="mute">—</span>` : `<span class="mb"><i style="width:${v}%;${c ? "background:" + c : ""}"></i></span>${v}%`;
     return `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">${adm ? "🏆 র‍্যাংকিং" : "📊 সবার নম্বর"}</h2>
       <div class="seg wkseg"><button data-rm="day" class="${mode === "day" ? "on" : ""}">আজ</button><button data-rm="month" class="${mode === "month" ? "on" : ""}">এই মাস</button></div>
       <span class="sp"></span>${adm && mode === "month" ? `<input type="month" id="wkm" value="${S.wkMonth}" style="width:auto">` : ""}</div>
-    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">${mode === "day" ? "আজকের মোট (১০০) = আজকের কাজ % এর ৮০ + আজকের হাজিরা % এর ২০ — সারাদিন কাজ জমা দিলে বাড়বে।" : "মাসের মোট (১০০) = মাসের কাজ % এর ৮০ + মাসের হাজিরা % এর ২০।"}${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
+    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">${mode === "day" ? "কাজের নম্বর ১০০-র মধ্যে (যত % কাজ, তত নম্বর) — সারাদিন কাজ জমা দিলে বাড়বে। হাজিরার নম্বর আলাদা, ২০-র মধ্যে।" : "মাসের কাজের নম্বর ১০০-র মধ্যে, মাসের হাজিরা আলাদা (গড়ে দিনে ২০-র মধ্যে)।"}${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
     <div class="tw"><table class="wkrank"><tbody>
     ${rows.map((r, i) => `<tr ${adm ? `data-pick="${r.p.id}"` : ""} class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${adm && r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
         <td><span class="av">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(r.p))}</b></td>
         <td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের কাজ" : "মাসের কাজ"}</span><br>${r.w != null ? bar(r.w, mode === "day" ? "#f59e0b" : "") : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
-        <td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের হাজিরা" : "মাসের হাজিরা"}</span><br>${bar(r.a)}</td>
-        <td style="text-align:right"><span class="tot">${r.t >= 0 ? r.t : "—"}</span></td></tr>`).join("")}
+        <td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের হাজিরা" : "মাসের হাজিরা"}</span><br>${r.a == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${Math.round(r.a / 5)}</b><span class="mute">/২০</span>`}</td>
+        <td style="text-align:right"><span class="mute" style="font-size:11px">কাজের নম্বর</span><br><span class="tot">${r.t >= 0 ? r.t : "—"}</span><span class="mute">/১০০</span></td></tr>`).join("")}
     </tbody></table></div></div>`;
   })() : ""}
   <div class="wkhero">
     <div style="position:relative;z-index:1;flex:1;min-width:220px">
       <h2>${adm ? esc(nm(whoP)) + "-এর কাজ" : "আজকের কাজ"}</h2>
       <div class="sub">${dLabel}${adm ? "" : " · " + esc(nm(S.me))}</div>
-      <div class="chips"><span class="chip">🏆 এই মাসে ${monthTotal(who) == null ? "—" : BN(monthTotal(who)) + " নম্বর"}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
+      <div class="chips"><span class="chip">🏆 এই মাসে কাজ ${score(who) == null ? "—" : BN(score(who)) + "/১০০"} · হাজিরা ${attScore(who) == null ? "—" : BN(Math.round(attScore(who) / 5)) + "/২০"}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
       ${adm ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><select id="wkwho" style="width:auto;min-width:160px">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select><input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto"></div>` : `<input type="date" id="wkd" value="${S.wkDay}" style="display:none">`}
     </div>
     <div class="wkring" id="wkring"><div><b id="wkringv">০%</b><small>আজ</small></div></div>
