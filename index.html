@@ -1383,6 +1383,9 @@ async function viewAttendance(main, stGiven) {
     .anet{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #eef2f7;border-radius:12px;margin-top:6px;background:#fff} .anet .ip{color:#94a3b8;font-size:12.5px} .anet button{margin-left:auto}
     @media (max-width:640px){.ahero{padding:18px}.ahero .r{margin:0 auto}.ahero .clock{font-size:38px}.abtn{width:130px;height:130px}}
   </style>
+  ${/FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|; wv\)/i.test(navigator.userAgent) ? `<div class="awarn" style="border-left-color:#dc2626;background:#fef2f2;color:#7f1d1d"><b>⚠️ Messenger/Facebook-এর ভেতর থেকে খুলেছেন — এখানে আঙুলের হাজিরা কাজ করে না।</b>
+    <div style="margin:6px 0 8px">উপরের ⋯ চেপে "Open in Chrome / ব্রাউজারে খুলুন" করুন, অথবা নিচের বোতাম চাপুন।</div>
+    <a class="btn" style="display:inline-block;text-decoration:none" href="${/android/i.test(navigator.userAgent) ? "intent://" + location.host + location.pathname + "#attendance#Intent;scheme=https;package=com.android.chrome;end" : location.href}">🌐 Chrome-এ খুলুন</a></div>` : ""}
   <div class="ahero">
     <div class="l">
       <h2>${greet}, ${esc(nm(S.me))} 👋</h2>
