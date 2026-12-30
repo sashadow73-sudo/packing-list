@@ -1863,6 +1863,7 @@ async function viewWork(main) {
     .wkc .tt{font-weight:700;font-size:15px;line-height:1.3} .wkc .meta{font-size:12px;color:#64748b;margin-top:2px}
     .wkc .ok{margin-left:auto;background:#10b981;color:#fff;border-radius:99px;font-size:12px;font-weight:700;padding:3px 9px;flex:none}
     .wkph span{position:relative} .wkphl{position:absolute;left:0;right:0;bottom:0;background:rgba(15,23,42,.72);color:#fff;font-size:10.5px;font-style:normal;padding:2px 4px;border-radius:0 0 8px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .wkseg{display:inline-flex;background:#f1f5f9;border-radius:10px;padding:3px} .wkseg button{border:0;background:transparent;padding:6px 14px;border-radius:8px;font:600 13px inherit;cursor:pointer;color:#475569} .wkseg button.on{background:#fff;color:#0f766e;box-shadow:0 1px 3px rgba(0,0,0,.1)}
     .pkrow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px} .pkrow label{display:flex;flex-direction:column;font-size:12px;color:#64748b;gap:3px} .pkrow input,.pkrow select{padding:7px 9px;border:1px solid var(--line);border-radius:9px;font:inherit;min-width:0} .pkrow label input{width:110px}
     .pkq{margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;font-size:13px;line-height:1.6} .pkq.ok{background:#f0fdf4;border-color:#bbf7d0}
     .pkerrs{display:flex;flex-direction:column;gap:6px} .pke{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.6} .pka{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px} .pke .apill{padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600}
@@ -1945,18 +1946,27 @@ async function viewWork(main) {
     if (!need.length) return "";
     return `<div class="card" style="background:#fffbeb;border:1px solid #fde68a;padding:12px 16px"><b>⭐ এই সপ্তাহের তারা দেওয়া বাকি:</b> ${need.map(i => { const p = people.find(x => x.id === i.user_id); return `<button class="btn ghost sm" data-rate="${i.user_id}">${esc(nm(p))}</button>`; }).join(" ")} <span class="mute" style="font-size:12.5px">— নাম চাপলে তার পাতা খুলবে, নিচে তারা দিন</span></div>`;
   })()}
-  ${people.length > 1 ? `<div class="card"><div class="row"><h2 style="margin:0">${adm ? "🏆 এই মাসের র‍্যাংকিং" : "📊 এই মাসে সবার নম্বর"}</h2><span class="sp"></span>${adm ? `<input type="month" id="wkm" value="${S.wkMonth}" style="width:auto">` : ""}</div>
-    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">মোট (১০০) = মাসের কাজ % এর ৮০ + হাজিরা % এর ২০। আজকের কাজও সাথে সাথে যোগ হয়; সাপ্তাহিক কাজ সপ্তাহের যতদিন গেছে সেই ভাগে ধরা হয়।${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
+  ${people.length > 1 ? (() => {
+    // র‍্যাংকিং দুই ভাগে: "আজ" (আজকের কাজ + আজকের হাজিরা) আর "মাস" (পুরো মাসের হিসাব) — আলাদা আলাদা
+    const mode = S.wkRankMode || "day";
+    const attToday = (uid) => { const e = attEval(att.find(a => a.user_id === uid && a.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), today, H, attLv.find(x => x.user_id === uid && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * 100) : e.st === "absent" ? 0 : null; };
+    const rows = people.filter(p => adm || items.some(x => x.user_id === p.id && x.active)).map(p => {
+      if (mode === "day") { const w = todayPctFor(p.id), a = attToday(p.id); return { p, w, a, t: w == null && a == null ? -1 : Math.round((w ?? 0) * 0.8 + (a ?? 0) * 0.2) }; }
+      return { p, w: score(p.id), a: attScore(p.id), t: monthTotal(p.id) ?? -1 };
+    }).sort((x, y) => adm ? y.t - x.t : nm(x.p).localeCompare(nm(y.p)));   // কর্মচারীরা সবার নম্বর দেখে, কিন্তু কে ১ম-২য় সেটা না
+    const bar = (v, c) => v == null ? `<span class="mute">—</span>` : `<span class="mb"><i style="width:${v}%;${c ? "background:" + c : ""}"></i></span>${v}%`;
+    return `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">${adm ? "🏆 র‍্যাংকিং" : "📊 সবার নম্বর"}</h2>
+      <div class="seg wkseg"><button data-rm="day" class="${mode === "day" ? "on" : ""}">আজ</button><button data-rm="month" class="${mode === "month" ? "on" : ""}">এই মাস</button></div>
+      <span class="sp"></span>${adm && mode === "month" ? `<input type="month" id="wkm" value="${S.wkMonth}" style="width:auto">` : ""}</div>
+    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">${mode === "day" ? "আজকের মোট (১০০) = আজকের কাজ % এর ৮০ + আজকের হাজিরা % এর ২০ — সারাদিন কাজ জমা দিলে বাড়বে।" : "মাসের মোট (১০০) = মাসের কাজ % এর ৮০ + মাসের হাজিরা % এর ২০।"}${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
     <div class="tw"><table class="wkrank"><tbody>
-    ${people.filter(p => adm || items.some(x => x.user_id === p.id && x.active)).map(p => { const w = score(p.id), a = attScore(p.id); return { p, w, a, t: monthTotal(p.id) ?? -1 }; })
-      .sort((x, y) => adm ? y.t - x.t : nm(x.p).localeCompare(nm(y.p)))   // কর্মচারীরা সবার নম্বর দেখে, কিন্তু কে ১ম-২য় সেটা না
-      .map((r, i) => `<tr ${adm ? `data-pick="${r.p.id}"` : ""} class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${adm && r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
+    ${rows.map((r, i) => `<tr ${adm ? `data-pick="${r.p.id}"` : ""} class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${adm && r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
         <td><span class="av">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(r.p))}</b></td>
-        <td><span class="mute" style="font-size:12px">আজকের কাজ</span><br>${(() => { const t = todayPctFor(r.p.id); return t == null ? `<span class="mute" style="font-size:12.5px">—</span>` : `<span class="mb"><i style="width:${t}%;background:#f59e0b"></i></span>${t}%`; })()}</td>
-        <td><span class="mute" style="font-size:12px">মাসের কাজ</span><br>${r.w != null ? `<span class="mb"><i style="width:${r.w}%"></i></span>${r.w}%` : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
-        <td><span class="mute" style="font-size:12px">হাজিরা</span><br>${r.a == null ? "—" : `<span class="mb"><i style="width:${r.a}%"></i></span>${r.a}%`}</td>
+        <td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের কাজ" : "মাসের কাজ"}</span><br>${r.w != null ? bar(r.w, mode === "day" ? "#f59e0b" : "") : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
+        <td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের হাজিরা" : "মাসের হাজিরা"}</span><br>${bar(r.a)}</td>
         <td style="text-align:right"><span class="tot">${r.t >= 0 ? r.t : "—"}</span></td></tr>`).join("")}
-    </tbody></table></div></div>` : ""}
+    </tbody></table></div></div>`;
+  })() : ""}
   <div class="wkhero">
     <div style="position:relative;z-index:1;flex:1;min-width:220px">
       <h2>${adm ? esc(nm(whoP)) + "-এর কাজ" : "আজকের কাজ"}</h2>
@@ -2231,9 +2241,10 @@ async function viewWork(main) {
   // ---- নেভিগেশন ----
   main.querySelector("#wkd").onchange = (e) => { S.wkDay = e.target.value > today ? today : (e.target.value || today); viewWork(main); };
   if (!adm) return;
-  main.querySelector("#wkm").onchange = (e) => { S.wkMonth = e.target.value || today.slice(0, 7); viewWork(main); };
+  const wkmEl = main.querySelector("#wkm"); if (wkmEl) wkmEl.onchange = (e) => { S.wkMonth = e.target.value || today.slice(0, 7); viewWork(main); };
   main.querySelector("#wkwho").onchange = (e) => { S.wkWho = e.target.value; S.wkAuto = false; viewWork(main); };
   main.querySelectorAll("[data-pick]").forEach(tr => tr.onclick = () => { S.wkWho = tr.dataset.pick; viewWork(main); });
+  main.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { S.wkRankMode = b.dataset.rm; viewWork(main); });
   main.querySelectorAll("[data-rate]").forEach(b => b.onclick = async () => { S.wkWho = b.dataset.rate; S.wkDay = today; await viewWork(main); main.querySelector(".wkstars")?.scrollIntoView({ behavior: "smooth", block: "center" }); });
   if (!sadm) return;
   // ---- কাজের ঘর সাজানো ----
