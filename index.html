@@ -1476,7 +1476,7 @@ async function viewAttendance(main, stGiven) {
     <summary>🍽️ জনপ্রতি লাঞ্চের সময়</summary>
     <p class="mute" style="margin:0 0 8px;font-size:13px">কেউ অন্য সময়ে লাঞ্চ নিতে চাইলে তার শুরু বসান — লাঞ্চ সবসময় ${minTxt(hm2min(cfg.lunch_end) - hm2min(cfg.lunch_start))}। খালি রাখলে অফিসের সময় (${BNt(cfg.lunch_start.slice(0, 5))})।</p>
     <div class="attgrid">${people.map(p => { const pp = pers.find(x => x.user_id === p.id); return `<div><label>${esc(nm(p))}</label><input type="time" data-plunch="${p.id}" value="${pp?.lunch_start ? pp.lunch_start.slice(0, 5) : ""}"><label style="display:flex;gap:5px;align-items:center;font-size:12px;margin-top:4px;font-weight:500"><input type="checkbox" data-peats="${p.id}" ${pp?.eats_in ? "checked" : ""} style="width:auto"> 🍱 লাঞ্চে বাইরে যায় না</label></div>`; }).join("")}</div>
-    <div style="margin-top:12px;display:flex;gap:10px;align-items:center"><button class="btn" id="lsave" disabled>💾 সেভ করুন</button><span class="mute" style="font-size:12.5px">সময় বসিয়ে বা মুছে একবারে সেভ করুন। "🍱 লাঞ্চে বাইরে যায় না" টিক দিলে সাথে সাথে সেভ হয় — তার লাঞ্চের আঙুল লাগবে না, লাঞ্চের দেরিও গোনা হবে না।</span></div>
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center"><button class="btn" id="lsave" disabled>💾 সেভ করুন</button><span class="mute" style="font-size:12.5px">সময় বসান বা টিক দিন/তুলুন, তারপর একবারে সেভ চাপুন। "🍱 লাঞ্চে বাইরে যায় না" টিক থাকলে তার লাঞ্চের আঙুল লাগবে না, লাঞ্চের দেরিও গোনা হবে না।</span></div>
   </details>` : ""}
   ${superU ? `
   <details class="card aset" ${S.attSetOpen ? "open" : ""} id="attset">
@@ -1544,17 +1544,17 @@ async function viewAttendance(main, stGiven) {
       viewAttendance(main);
     } catch (e) { pb.disabled = false; notify(/NotAllowed|cancel/i.test(e.name + e.message) ? "বাতিল হয়েছে — আবার চাপুন" : e.message); }
   });
-  main.querySelectorAll("[data-peats]").forEach(cb => cb.onchange = async () => {
-    try { await q(sb.from("pl_att_person").upsert({ user_id: cb.dataset.peats, eats_in: cb.checked, updated_at: new Date().toISOString() })); S.attLunchOpen = true; wkToast("✅ সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
-  });
-  // লাঞ্চের সময়: যার যার বসানো হলো, "সেভ" চাপলে একসাথে সবারটা বদলাবে
+  // লাঞ্চের সময় + "বাইরে যায় না" টিক: যার যার বদলালো, "সেভ" চাপলে একসাথে সবারটা বদলাবে
   const lsave = main.querySelector("#lsave");
-  main.querySelectorAll("[data-plunch]").forEach(inp => inp.oninput = inp.onchange = () => { const old = pers.find(x => x.user_id === inp.dataset.plunch)?.lunch_start?.slice(0, 5) || ""; inp.classList.toggle("dirty", inp.value !== old); if (lsave) lsave.disabled = !main.querySelector("[data-plunch].dirty"); });
+  const lsDirty = () => { if (lsave) lsave.disabled = !main.querySelector("[data-plunch].dirty, [data-peats].dirty"); };
+  main.querySelectorAll("[data-plunch]").forEach(inp => inp.oninput = inp.onchange = () => { const old = pers.find(x => x.user_id === inp.dataset.plunch)?.lunch_start?.slice(0, 5) || ""; inp.classList.toggle("dirty", inp.value !== old); lsDirty(); });
+  main.querySelectorAll("[data-peats]").forEach(cb => cb.onchange = () => { const old = !!pers.find(x => x.user_id === cb.dataset.peats)?.eats_in; cb.classList.toggle("dirty", cb.checked !== old); cb.parentElement.style.color = cb.checked !== old ? "#b45309" : ""; lsDirty(); });
   if (lsave) lsave.onclick = async () => {
-    const rows = [...main.querySelectorAll("[data-plunch].dirty")].map(inp => ({ user_id: inp.dataset.plunch, lunch_start: inp.value || null, updated_at: new Date().toISOString() }));
+    const ids = new Set([...main.querySelectorAll("[data-plunch].dirty")].map(x => x.dataset.plunch).concat([...main.querySelectorAll("[data-peats].dirty")].map(x => x.dataset.peats)));
+    const rows = [...ids].map(id => ({ user_id: id, lunch_start: main.querySelector(`[data-plunch="${id}"]`)?.value || null, eats_in: !!main.querySelector(`[data-peats="${id}"]`)?.checked, updated_at: new Date().toISOString() }));
     if (!rows.length) return;
     lsave.disabled = true; lsave.textContent = "সেভ হচ্ছে…";
-    try { await q(sb.from("pl_att_person").upsert(rows)); S.attLunchOpen = true; wkToast(`✅ ${rows.length} জনের লাঞ্চের সময় সেভ হয়েছে`); viewAttendance(main); }
+    try { await q(sb.from("pl_att_person").upsert(rows)); S.attLunchOpen = true; wkToast(`✅ ${rows.length} জনের লাঞ্চ সেভ হয়েছে`); viewAttendance(main); }
     catch (e) { lsave.disabled = false; lsave.textContent = "💾 সেভ করুন"; notify(e.message); }
   };
   main.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => {
