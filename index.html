@@ -1667,10 +1667,10 @@ async function viewWork(main) {
   // সব ডাটা একবারে (আগে চার ধাপে একটার পর একটা আসত, তাই দেরি হতো)
   const mFrom = S.wkMonth + "-01", mEnd = new Date(+S.wkMonth.slice(0, 4), +S.wkMonth.slice(5, 7), 0).getDate(), mTo = S.wkMonth + "-" + String(mEnd).padStart(2, "0");
   const qFrom = [mFrom, wkWeekStart(mFrom), wkWeekStart(S.wkDay)].sort()[0], qTo = [mTo, S.wkDay, wkAddDays(wkWeekStart(S.wkDay), 6)].sort().reverse()[0];
-  const mine = (b) => adm ? b : b.eq("user_id", S.me.id), aFrom = wkAddDays(mFrom, -10);
+  const mine = (b) => b, aFrom = wkAddDays(mFrom, -10);
   const [cfg, hols, people, items, ents, links, photos, att, attPers, attLv, teamRows, aLots, aEx, packDays, packErrs] = await Promise.all([
     q(sb.from("pl_att_config").select("*").eq("id", 1).single()), q(sb.from("pl_att_holidays").select("*")),
-    adm ? q(sb.rpc("pl_staff_list")) : Promise.resolve([S.me]),
+    q(sb.rpc("pl_staff_list")).catch(() => [S.me]),
     q(mine(sb.from("pl_work_items").select("*")).order("position").order("created_at")),
     q(mine(sb.from("pl_work_entries").select("*")).gte("day", qFrom).lte("day", qTo)),
     q(mine(sb.from("pl_work_links").select("*")).gte("day", qFrom).lte("day", qTo).order("created_at")),
@@ -1907,11 +1907,12 @@ async function viewWork(main) {
     .wked .wkedbtn:after{content:"✏️ বদলাতে খুলুন"} .wked[open] .wkedbtn:after{content:"▲ বন্ধ করুন"}
     @media (max-width:600px){.wkhero{padding:18px}.wkring{width:80px;height:80px}.wkgrid{grid-template-columns:1fr}}
   </style>
-  ${adm ? `<div class="card"><div class="row"><h2 style="margin:0">🏆 এই মাসের র‍্যাংকিং</h2><span class="sp"></span><input type="month" id="wkm" value="${S.wkMonth}" style="width:auto"></div>
-    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">মোট = কাজ ৮০% + হাজিরা ২০%। নামে চাপলে তার কাজ নিচে দেখাবে।</p>
+  ${people.length > 1 ? `<div class="card"><div class="row"><h2 style="margin:0">${adm ? "🏆 এই মাসের র‍্যাংকিং" : "📊 এই মাসে সবার নম্বর"}</h2><span class="sp"></span>${adm ? `<input type="month" id="wkm" value="${S.wkMonth}" style="width:auto">` : ""}</div>
+    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">মোট = কাজ ৮০% + হাজিরা ২০%।${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
     <div class="tw"><table class="wkrank"><tbody>
-    ${people.map(p => { const w = score(p.id), a = attScore(p.id); return { p, w, a, t: monthTotal(p.id) ?? -1 }; }).sort((x, y) => y.t - x.t)
-      .map((r, i) => `<tr data-pick="${r.p.id}" class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
+    ${people.filter(p => adm || items.some(x => x.user_id === p.id && x.active)).map(p => { const w = score(p.id), a = attScore(p.id); return { p, w, a, t: monthTotal(p.id) ?? -1 }; })
+      .sort((x, y) => adm ? y.t - x.t : nm(x.p).localeCompare(nm(y.p)))   // কর্মচারীরা সবার নম্বর দেখে, কিন্তু কে ১ম-২য় সেটা না
+      .map((r, i) => `<tr ${adm ? `data-pick="${r.p.id}"` : ""} class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${adm && r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
         <td><span class="av">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(r.p))}</b></td>
         <td><span class="mute" style="font-size:12px">কাজ</span><br>${r.w != null ? `<span class="mb"><i style="width:${r.w}%"></i></span>${r.w}%` : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
         <td><span class="mute" style="font-size:12px">হাজিরা</span><br>${r.a == null ? "—" : `<span class="mb"><i style="width:${r.a}%"></i></span>${r.a}%`}</td>
