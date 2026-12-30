@@ -1291,6 +1291,7 @@ function attDayPts(e) {
   if (!e || (e.st !== "ok" && e.st !== "late")) return 0;
   let p = 1;
   if (e.mlate) p -= 0.25;
+  if (e.mlate >= 60) p -= 0.25;   // সকালে ১ ঘণ্টা বা বেশি দেরি = আরও ৫ কাটে
   if (e.llate) p -= 0.25;
   if (e.llate >= 30) p -= 0.25;   // লাঞ্চে ৩০ মিনিট বা বেশি দেরি = আরও ৫ কাটে
   return Math.max(0, p);
