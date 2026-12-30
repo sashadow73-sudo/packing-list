@@ -1285,6 +1285,15 @@ function attEval(row, cfg, dayStr, holidays, lv) {
   if (forgot) parts.push("⚠️ আঙুল দিতে ভুলেছে");
   return { st: late ? "late" : "ok", late, mlate, llate, lunchOpen, lo, auto, forgot, work, early, txt: parts.length ? parts.join(" · ") : "✅ সময়মতো" };
 }
+// হাজিরার দিনের নম্বর (ইউজারের নিয়ম): দিন = সকাল ১০ + বিকাল ১০ (৪ ভাগে ৫ করে)।
+// সকালে দেরি করলে ৫ কাটে, লাঞ্চ থেকে দেরিতে ফিরলে আরও ৫ কাটে — দুবার দেরি = দুবার কাটা। আসেনি = ০।
+function attDayPts(e) {
+  if (!e || (e.st !== "ok" && e.st !== "late")) return 0;
+  let p = 1;
+  if (e.mlate) p -= 0.25;
+  if (e.llate) p -= 0.25;
+  return p;
+}
 async function viewAttendance(main, stGiven) {
   const sup = isAdmin(), superU = isSuper();
   const today = attDay();
@@ -1493,7 +1502,7 @@ async function viewAttendance(main, stGiven) {
   const drawDays = (uid) => {
     const p = people.find(x => x.id === uid) || S.me;
     main.querySelector("#daylist").innerHTML = `${sup ? `<h3 style="margin:12px 0 6px;font-size:15px">${esc(nm(p))}</h3>` : ""}<div class="tw"><table class="atttab"><thead><tr><th>তারিখ</th><th>আসা</th><th>লাঞ্চ</th><th>যাওয়া</th><th>অবস্থা</th><th>কাজ</th></tr></thead><tbody>
-      ${monthDays.slice().reverse().map(d => { const r = rowOf(uid, d), e = EV(uid, d); return `<tr><td>${d.slice(8)} ${new Date(d + "T12:00:00").toLocaleDateString(LOC(), { weekday: "short" })}</td><td>${t12(attT(r?.in_at))}</td><td>${r?.lunch_out_at ? t12(attT(r.lunch_out_at)) + "–" + (r.lunch_in_at ? t12(attT(r.lunch_in_at)) : "…") : ""}</td><td>${t12(attT(r?.out_at))}</td><td class="${e.st}">${e.txt}${r?.manual ? ` <span class="mute">(হাতে${r.note ? ": " + esc(r.note) : ""})</span>` : ""}${e.early ? ` <span class="late">· আগে গেছে ${minTxt(e.early)}</span>` : ""}</td><td>${e.work ? minTxt(e.work) : ""}</td></tr>`; }).join("")}
+      ${monthDays.slice().reverse().map(d => { const r = rowOf(uid, d), e = EV(uid, d); return `<tr><td>${d.slice(8)} ${new Date(d + "T12:00:00").toLocaleDateString(LOC(), { weekday: "short" })}</td><td>${t12(attT(r?.in_at))}</td><td>${r?.lunch_out_at ? t12(attT(r.lunch_out_at)) + "–" + (r.lunch_in_at ? t12(attT(r.lunch_in_at)) : "…") : ""}</td><td>${t12(attT(r?.out_at))}</td><td class="${e.st}">${e.txt}${r?.manual ? ` <span class="mute">(হাতে${r.note ? ": " + esc(r.note) : ""})</span>` : ""}${e.early ? ` <span class="late">· আগে গেছে ${minTxt(e.early)}</span>` : ""}${e.st === "ok" || e.st === "late" ? ` <span class="mute">· নম্বর ${BNd(Math.round(attDayPts(e) * 20))}/২০</span>` : ""}</td><td>${e.work ? minTxt(e.work) : ""}</td></tr>`; }).join("")}
     </tbody></table></div>`;
   };
   if (!sup) drawDays(S.me.id);
@@ -1776,7 +1785,7 @@ async function viewWork(main) {
     for (let k = 1; k <= mEnd; k++) {
       const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break;
       const e = attEval(att.find(a => a.user_id === uid && a.day === d), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), d, H, attLv.find(x => x.user_id === uid && x.day === d));
-      if (e.st === "ok") { got += 1; n++; } else if (e.st === "late") { got += 0.5; n++; } else if (e.st === "absent") n++;
+      if (e.st === "ok" || e.st === "late") { got += attDayPts(e); n++; } else if (e.st === "absent") n++;
     }
     return n ? Math.round(got / n * 100) : null;
   };
