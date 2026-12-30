@@ -1773,14 +1773,15 @@ async function viewWork(main) {
       const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break;
       if (!workDay(d)) continue;
       its.filter(i => i.period === "day" && !isAuto(i) && !["rating", "pack", "pack_err", "pack_set"].includes(i.kind) && !(i.kind === "acheck" && d === today && !ents.some(e => e.item_id === i.id && e.day === d))).forEach(i => { const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
-        if (d === today) return;   // আজকের দিন এখনো চলছে — মাসের নম্বরে কাল থেকে গোনা হবে (আজকেরটা উপরের "আজ" ঘরে দেখায়)
         possible += i.points; earned += i.points * Math.min(1, r); });
       weeks.add(wkWeekStart(d));
     }
     weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind)) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; const r = doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1);
-      if (i.kind !== "rating" && wkAddDays(w, 6) >= today) return;   // সপ্তাহ শেষ হয়নি — সপ্তাহ শেষে গোনা হবে
-      possible += i.points; earned += i.points * Math.min(1, r); }));
-    its.filter(i => i.kind === "pack").forEach(i => monthDays().forEach(d => { const r = packRatio(i, d); if (r == null || d === today) return; possible += i.points; earned += i.points * r; }));
+      // চলতি সপ্তাহ: পুরো টার্গেট না, এ পর্যন্ত যত কাজের দিন গেছে সেই ভাগের টার্গেট ধরে
+      let rr = r;
+      if (i.kind !== "rating" && wkAddDays(w, 6) >= today) { const wd = [0, 1, 2, 3, 4, 5, 6].map(k => wkAddDays(w, k)).filter(workDay), done = wd.filter(x => x <= today).length; if (!done) return; rr = doneWeek(i, w) / ((num(i.target) || 1) * done / (wd.length || 1)); }
+      possible += i.points; earned += i.points * Math.min(1, rr); }));
+    its.filter(i => i.kind === "pack").forEach(i => monthDays().forEach(d => { const r = packRatio(i, d); if (r == null) return; possible += i.points; earned += i.points * r; }));
     its.filter(i => i.kind === "pack_err").forEach(i => { const r = errScore(i); if (r == null) return; possible += i.points; earned += i.points * r; });
     its.filter(isAuto).forEach(i => { const a = autoStat(i); if (a.ratio == null) return; possible += i.points; earned += i.points * a.ratio; });
     return possible ? Math.round(earned / possible * 100) : null;
@@ -1945,14 +1946,14 @@ async function viewWork(main) {
     return `<div class="card" style="background:#fffbeb;border:1px solid #fde68a;padding:12px 16px"><b>⭐ এই সপ্তাহের তারা দেওয়া বাকি:</b> ${need.map(i => { const p = people.find(x => x.id === i.user_id); return `<button class="btn ghost sm" data-rate="${i.user_id}">${esc(nm(p))}</button>`; }).join(" ")} <span class="mute" style="font-size:12.5px">— নাম চাপলে তার পাতা খুলবে, নিচে তারা দিন</span></div>`;
   })()}
   ${people.length > 1 ? `<div class="card"><div class="row"><h2 style="margin:0">${adm ? "🏆 এই মাসের র‍্যাংকিং" : "📊 এই মাসে সবার নম্বর"}</h2><span class="sp"></span>${adm ? `<input type="month" id="wkm" value="${S.wkMonth}" style="width:auto">` : ""}</div>
-    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">মোট = মাসের কাজ ৮০% + হাজিরা ২০% (শেষ হয়ে যাওয়া দিনগুলো থেকে)। "আজকের কাজ" এখন পর্যন্ত কতটা হলো দেখায়।${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
+    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">মোট (১০০) = মাসের কাজ % এর ৮০ + হাজিরা % এর ২০। আজকের কাজও সাথে সাথে যোগ হয়; সাপ্তাহিক কাজ সপ্তাহের যতদিন গেছে সেই ভাগে ধরা হয়।${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
     <div class="tw"><table class="wkrank"><tbody>
     ${people.filter(p => adm || items.some(x => x.user_id === p.id && x.active)).map(p => { const w = score(p.id), a = attScore(p.id); return { p, w, a, t: monthTotal(p.id) ?? -1 }; })
       .sort((x, y) => adm ? y.t - x.t : nm(x.p).localeCompare(nm(y.p)))   // কর্মচারীরা সবার নম্বর দেখে, কিন্তু কে ১ম-২য় সেটা না
       .map((r, i) => `<tr ${adm ? `data-pick="${r.p.id}"` : ""} class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${adm && r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
         <td><span class="av">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(r.p))}</b></td>
         <td><span class="mute" style="font-size:12px">আজকের কাজ</span><br>${(() => { const t = todayPctFor(r.p.id); return t == null ? `<span class="mute" style="font-size:12.5px">—</span>` : `<span class="mb"><i style="width:${t}%;background:#f59e0b"></i></span>${t}%`; })()}</td>
-        <td><span class="mute" style="font-size:12px">মাসের কাজ</span><br>${r.w != null ? `<span class="mb"><i style="width:${r.w}%"></i></span>${r.w}%` : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "কাল থেকে গোনা শুরু" : "কাজের ঘর নেই"}</span>`}</td>
+        <td><span class="mute" style="font-size:12px">মাসের কাজ</span><br>${r.w != null ? `<span class="mb"><i style="width:${r.w}%"></i></span>${r.w}%` : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
         <td><span class="mute" style="font-size:12px">হাজিরা</span><br>${r.a == null ? "—" : `<span class="mb"><i style="width:${r.a}%"></i></span>${r.a}%`}</td>
         <td style="text-align:right"><span class="tot">${r.t >= 0 ? r.t : "—"}</span></td></tr>`).join("")}
     </tbody></table></div></div>` : ""}
