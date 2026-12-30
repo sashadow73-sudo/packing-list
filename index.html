@@ -1616,7 +1616,7 @@ async function viewAttendance(main, stGiven) {
 
 // ---------- দৈনিক কাজ ----------
 // প্রত্যেকের আলাদা কাজের ঘর (pl_work_items) — অ্যাডমিন টার্গেট ও নম্বর বসান; কর্মচারী শুধু আজকের কাজ জমা দেয়
-const WK_KIND = { pack: "📦 প্যাকিং (অর্ডারের সংখ্যার সাথে মেলে)", pack_err: "⚠️ ভুল প্যাকিং (প্রতি ভুলে নম্বর কাটে)", pack_set: "📦 আজ কয়টা প্যাক হবে (অর্ডারের দল লেখে)", auto_rcv: "🤖 মাল মেলানো (প্যাকিং লিস্ট থেকে নিজে)", auto_web: "🤖 ওয়েবসাইটে তোলা (লট থেকে নিজে)", auto_ret: "🤖 ফেরত মাল স্টকে তোলা (এক্সচেঞ্জ থেকে নিজে)", rating: "⭐ অ্যাডমিনের তারা (সপ্তাহে)", links: "🔗 পোস্টের লিংক", ids: "🧾 অর্ডার নম্বর", count: "🔢 সংখ্যা / টাকা", photos: "📷 ছবি আপলোড", check: "☑️ হয়েছে / হয়নি", team: "👥 দলের লক্ষ্য (টাকা)" };
+const WK_KIND = { acheck: "✅ অ্যাডমিন মিলিয়ে টিক দেবেন (দিনে)", pack: "📦 প্যাকিং (অর্ডারের সংখ্যার সাথে মেলে)", pack_err: "⚠️ ভুল প্যাকিং (প্রতি ভুলে নম্বর কাটে)", pack_set: "📦 আজ কয়টা প্যাক হবে (অর্ডারের দল লেখে)", auto_rcv: "🤖 মাল মেলানো (প্যাকিং লিস্ট থেকে নিজে)", auto_web: "🤖 ওয়েবসাইটে তোলা (লট থেকে নিজে)", auto_ret: "🤖 ফেরত মাল স্টকে তোলা (এক্সচেঞ্জ থেকে নিজে)", rating: "⭐ অ্যাডমিনের তারা (সপ্তাহে)", links: "🔗 পোস্টের লিংক", ids: "🧾 অর্ডার নম্বর", count: "🔢 সংখ্যা / টাকা", photos: "📷 ছবি আপলোড", check: "☑️ হয়েছে / হয়নি", team: "👥 দলের লক্ষ্য (টাকা)" };
 const WK_PF = { fb: "Facebook", ig: "Instagram", yt: "YouTube", tt: "TikTok" };
 const WK_PFI = { fb: "🟦", ig: "🟪", yt: "🟥", tt: "⬛", web: "🌐", id: "🧾" };
 const WK_TPL = {
@@ -1762,7 +1762,7 @@ async function viewWork(main) {
     for (let k = 1; k <= mEnd; k++) {
       const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break;
       if (!workDay(d)) continue;
-      its.filter(i => i.period === "day" && !isAuto(i) && !["rating", "pack", "pack_err", "pack_set"].includes(i.kind)).forEach(i => { possible += i.points; const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1); earned += i.points * Math.min(1, r); });
+      its.filter(i => i.period === "day" && !isAuto(i) && !["rating", "pack", "pack_err", "pack_set"].includes(i.kind) && !(i.kind === "acheck" && d === today && !ents.some(e => e.item_id === i.id && e.day === d))).forEach(i => { possible += i.points; const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1); earned += i.points * Math.min(1, r); });
       weeks.add(wkWeekStart(d));
     }
     weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind)) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; possible += i.points; earned += i.points * Math.min(1, doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1)); }));
@@ -1790,8 +1790,8 @@ async function viewWork(main) {
   const WK_G = { post: ["📣 সোশ্যাল মিডিয়ার কাজ", "post"], order: ["🛒 অর্ডারের কাজ", "order"], web: ["🌐 ওয়েবসাইটের কাজ", "post"], store: ["📦 গুদামের কাজ", "order"], office: ["🧾 অফিসের কাজ", "order"] };
   const grpOf = (i) => WK_G[i.grp] ? i.grp : (["links", "photos"].includes(i.kind) ? "post" : "order");
   const gcls = (i) => "g-" + WK_G[grpOf(i)][1];
-  const prog = (i, d) => i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? null : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (doneWeek(i, d) ? doneWeek(i, d) / 5 : null) : i.period === "week" ? doneWeek(i, d) / (num(i.target) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
-  const KIND_ICON = { pack: ["📦", "#dcfce7"], pack_err: ["⚠️", "#fee2e2"], pack_set: ["📋", "#ffedd5"], auto_rcv: ["📦", "#ffedd5"], auto_web: ["🌐", "#e0e7ff"], auto_ret: ["↩️", "#e0f2fe"], rating: ["⭐", "#fef9c3"], links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
+  const prog = (i, d) => i.kind === "acheck" ? (ents.some(e => e.item_id === i.id && e.day === d) ? (doneOn(i, d) ? 1 : 0) : (d === today ? null : 0)) : i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? null : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (doneWeek(i, d) ? doneWeek(i, d) / 5 : null) : i.period === "week" ? doneWeek(i, d) / (num(i.target) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
+  const KIND_ICON = { acheck: ["✅", "#dcfce7"], pack: ["📦", "#dcfce7"], pack_err: ["⚠️", "#fee2e2"], pack_set: ["📋", "#ffedd5"], auto_rcv: ["📦", "#ffedd5"], auto_web: ["🌐", "#e0e7ff"], auto_ret: ["↩️", "#e0f2fe"], rating: ["⭐", "#fef9c3"], links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
   const iconOf = (it) => it.kind === "links" && (it.platforms || [])[0] ? { fb: ["f", "#1877f2"], ig: ["◎", "#d62976"], yt: ["▶", "#ff0000"], tt: ["♪", "#111"] }[it.platforms[0]] : null;
   const todayPct = () => {
     const its = myItems.filter(i => i.active && i.points > 0 && prog(i, S.wkDay) != null);
@@ -1981,6 +1981,13 @@ async function viewWork(main) {
   const ring = () => { const p = todayPct(); main.querySelector("#wkring").style.setProperty("--p", p); main.querySelector("#wkringv").textContent = BN(p) + "%"; };
   // কার্ডের সংখ্যা আর দাগ জায়গায় বদলানো (পুরো পাতা আবার না এনে)
   const paint = (el, it) => {
+    if (it.kind === "acheck") {
+      const e = ents.find(x => x.item_id === it.id && x.day === S.wkDay), v = e ? num(e.value) : null;
+      el.querySelector("[data-num]").innerHTML = v == null ? `<b>—</b><span><small>${S.wkDay === today ? "অ্যাডমিন এখনো মিলিয়ে দেখেননি" : "অ্যাডমিন টিক দেননি — নম্বর পাননি"}</small></span>` : v ? `<b style="color:#047857">✅</b><span><small>সব শেষ — অ্যাডমিন নিশ্চিত করেছেন</small></span>` : `<b style="color:#b91c1c">❌</b><span><small>শেষ হয়নি</small></span>`;
+      el.querySelector(".bar").style.display = "none";
+      el.classList.toggle("done", !!v); el.querySelector("[data-ok]").style.display = v ? "" : "none";
+      return;
+    }
     if (["pack", "pack_err", "pack_set"].includes(it.kind)) {
       const r = pDay(it.user_id, S.wkDay), tp = toPack(r), bar = el.querySelector(".bar"), ok = el.querySelector("[data-ok]");
       let html = "", pct = null;
@@ -2037,7 +2044,14 @@ async function viewWork(main) {
         <span class="ok" data-ok>✓ পূরণ</span></div>
       <div class="mid"><div class="num" data-num></div><div class="bar"><i></i></div></div><div data-body></div><div class="wksaved">✓ সেভ হয়েছে</div>`;
     const body = el.querySelector("[data-body]");
-    if (it.kind === "pack" || it.kind === "pack_set") {
+    if (it.kind === "acheck") {
+      const canTick = isAdmin() && who !== S.me.id;
+      body.innerHTML = canTick ? `<div class="pkrow"><button class="btn sm" data-ac="1">✅ সব শেষ</button><button class="btn ghost sm" data-ac="0">❌ শেষ হয়নি</button></div>` : `<div class="mute" style="font-size:12.5px">কাজ শেষ হলে অ্যাডমিন মিলিয়ে দেখে ✅ দেবেন — তখনই নম্বর আসবে</div>`;
+      body.querySelectorAll("[data-ac]").forEach(b => b.onclick = async () => {
+        const row = { item_id: it.id, user_id: who, day: S.wkDay, value: +b.dataset.ac, updated_at: new Date().toISOString() };
+        try { await q(sb.from("pl_work_entries").upsert(row)); const k = ents.findIndex(e => e.item_id === it.id && e.day === S.wkDay); if (k >= 0) ents[k] = row; else ents.push(row); paint(el, it); flash(el); } catch (e) { notify(e.message); }
+      });
+    } else if (it.kind === "pack" || it.kind === "pack_set") {
       const r = pDay(it.user_id, S.wkDay), tp = toPack(r), br = brOf(it.user_id), isSet = it.kind === "pack_set";
       const info = tp != null ? `<div class="mute" style="font-size:12.5px">অর্ডার ${BN(r.orders)} − পরে যাবে ${BN(r.later || 0)} = <b>${BN(tp)}</b> প্যাক হবে${r.set_by_name ? " · লিখেছে " + esc(r.set_by_name) : ""}</div>` : "";
       const short = tp != null && r.packed != null && r.packed < tp ? `<div style="color:#b45309;font-size:13px;margin-top:4px">⚠️ ${BN(tp - r.packed)}টা বাকি</div>` : "";
