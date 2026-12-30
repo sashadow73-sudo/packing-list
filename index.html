@@ -1286,13 +1286,14 @@ function attEval(row, cfg, dayStr, holidays, lv) {
   return { st: late ? "late" : "ok", late, mlate, llate, lunchOpen, lo, auto, forgot, work, early, txt: parts.length ? parts.join(" · ") : "✅ সময়মতো" };
 }
 // হাজিরার দিনের নম্বর (ইউজারের নিয়ম): দিন = সকাল ১০ + বিকাল ১০ (৪ ভাগে ৫ করে)।
-// সকালে দেরি করলে ৫ কাটে, লাঞ্চ থেকে দেরিতে ফিরলে আরও ৫ কাটে — দুবার দেরি = দুবার কাটা। আসেনি = ০।
+// সকালে দেরি করলে ৫ কাটে, লাঞ্চ থেকে দেরিতে ফিরলে আরও ৫ (৩০ মিনিট বা বেশি দেরি হলে মোট ১০) — দুবার দেরি = দুবার কাটা। আসেনি = ০।
 function attDayPts(e) {
   if (!e || (e.st !== "ok" && e.st !== "late")) return 0;
   let p = 1;
   if (e.mlate) p -= 0.25;
   if (e.llate) p -= 0.25;
-  return p;
+  if (e.llate >= 30) p -= 0.25;   // লাঞ্চে ৩০ মিনিট বা বেশি দেরি = আরও ৫ কাটে
+  return Math.max(0, p);
 }
 async function viewAttendance(main, stGiven) {
   const sup = isAdmin(), superU = isSuper();
