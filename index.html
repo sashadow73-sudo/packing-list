@@ -1461,7 +1461,7 @@ async function viewAttendance(main, stGiven) {
     ${todayRows.map(({ p, r, e, dv }) => { const pc = cfgOf(p.id); const hue = [...String(p.id)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
       const hm = (m) => BNt(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
       const rng = (x, y) => { const sx = x.match(/\s*\S+$/)?.[0] || "", sy = y.match(/\s*\S+$/)?.[0] || ""; return (sx && sx === sy ? x.slice(0, -sx.length) : x) + "–" + y; };
-      const lunch = e.lo != null ? rng(hm(e.lo) + (e.auto ? "*" : ""), r?.lunch_in_at ? BNt(attT(r.lunch_in_at)) : "…") : pc.eats_in ? "🍱 অফিসে" : "—";
+      const lunch = e.lo != null ? rng(hm(e.lo), r?.lunch_in_at ? BNt(attT(r.lunch_in_at)) : "…").replace("–", (e.auto ? "*" : "") + "–") : pc.eats_in ? "🍱 অফিসে" : "—";
       return `<div class="acard ${e.st}">
       <div class="top"><span class="av" style="background:linear-gradient(135deg,hsl(${hue} 65% 45%),hsl(${(hue + 40) % 360} 70% 38%))">${esc(nm(p).trim().charAt(0).toUpperCase())}</span><div style="min-width:0;flex:1"><div class="nm">${esc(nm(p))}</div><div class="of">${r?.net_label ? "📶 " + esc(r.net_label) : pc.eats_in ? "🍱 লাঞ্চে বাইরে যায় না" : "লাঞ্চ " + BNt(pc.lunch_start.slice(0, 5))}${r?.manual ? " · ✏️ হাতে" : ""}</div>${pill(e)}</div></div>
       <div class="tm"><div>🟢 আসা<b class="${r?.in_at ? "" : "na"}">${r?.in_at ? BNt(attT(r.in_at)) : "—"}</b></div><div>🔴 যাওয়া<b class="${r?.out_at ? "" : "na"}">${r?.out_at ? BNt(attT(r.out_at)) : "—"}</b></div><div class="ln"><span>🍽️ লাঞ্চ</span><b class="${e.llate ? "lt" : lunch === "—" ? "na" : ""}">${lunch}</b></div></div>
