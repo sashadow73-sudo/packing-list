@@ -1267,7 +1267,8 @@ function attEval(row, cfg, dayStr, holidays, lv) {
     let back = li;
     if (back == null) { lunchOpen = true; back = Math.min(outM ?? nowM, nowM, leaveM ?? 24 * 60); }   // যতক্ষণ আঙুল দেয়নি ততক্ষণ দেরি চলতে থাকে
     const over = Math.max(back - le, back - lo - len);
-    llate = over > g ? over : 0;
+    const lg = cfg.lunch_grace_min ?? 10;   // লাঞ্চ শেষে কত মিনিট ছাড় (ইউজার: ১০)
+    llate = over > lg ? over : 0;
   }
   let work = 0;
   if (outM != null) {
@@ -1406,7 +1407,7 @@ async function viewAttendance(main, stGiven) {
           const alt = (kind, label) => `<button class="aalt" data-kind="${kind}">${label}</button>`;
           if (!myRow?.in_at) return B("in", "", "👆", "আসার হাজিরা", "চাপলে ফোন আঙুল চাইবে");
           if (myRow.out_at) return `<div class="abtn done" style="cursor:default"><span class="fp">✅</span>আজকের হাজিরা শেষ<small style="font-weight:600;font-size:12px;opacity:.8">যাওয়া ${BNt(attT(myRow.out_at))}</small></div><div class="hint">আজ আর আঙুল দিতে হবে না · কাল আবার দেখা হবে 👋</div>`;
-          if (E.lunchOpen) return B("lunch_in", "lunch", "🍽️", "লাঞ্চ থেকে ফিরলাম", `${E.auto ? "লাঞ্চে যাওয়ার আঙুল দেননি — " + T5(E.lo) + " ধরা হয়েছে" : T5(E.lo) + "-এ বের হয়েছেন"} · ${T5(le)}-এর মধ্যে ফিরুন${E.llate ? " · দেরি চলছে!" : ""}`);
+          if (E.lunchOpen) return B("lunch_in", "lunch", "🍽️", "লাঞ্চ থেকে ফিরলাম", `${E.auto ? "লাঞ্চে যাওয়ার আঙুল দেননি — " + T5(E.lo) + " ধরা হয়েছে" : T5(E.lo) + "-এ বের হয়েছেন"} · ${T5(le + (cfg.lunch_grace_min ?? 10))}-এর মধ্যে ফিরে আঙুল দিন${E.llate ? " · দেরি চলছে!" : ""}`);
           if (!myCfg.eats_in && !myRow.lunch_out_at && !myRow.lunch_in_at && nowM >= ls - 60 && nowM < ls + g) return B("lunch_out", "lunch", "🍽️", "লাঞ্চে যাচ্ছি", `আপনার লাঞ্চ ${T5(ls)}–${T5(le)} · ফিরে এসে আবার চাপবেন`) + alt("out", "🏁 আজ চলে যাচ্ছি");
           return B("out", "out", "👆", "যাওয়ার হাজিরা", "অফিস থেকে বের হওয়ার সময় চাপুন") + (!myRow.lunch_out_at && !myRow.lunch_in_at ? (myCfg.eats_in ? (nowM < le ? alt("lunch_out", "🍽️ আজ বাইরে খেতে যাচ্ছি") : "") : nowM < ls ? alt("lunch_out", "🍽️ লাঞ্চে যাচ্ছি") : "") : "");
         })()
@@ -1454,7 +1455,7 @@ async function viewAttendance(main, stGiven) {
   ${sup ? `<details class="card aset" ${S.attLunchOpen ? "open" : ""} id="attlunch">
     <summary>🍽️ জনপ্রতি লাঞ্চের সময়</summary>
     <p class="mute" style="margin:0 0 8px;font-size:13px">কেউ অন্য সময়ে লাঞ্চ নিতে চাইলে তার শুরু বসান — লাঞ্চ সবসময় ${minTxt(hm2min(cfg.lunch_end) - hm2min(cfg.lunch_start))}। খালি রাখলে অফিসের সময় (${BNt(cfg.lunch_start.slice(0, 5))})।</p>
-    <div class="attgrid">${people.map(p => { const pp = pers.find(x => x.user_id === p.id); return `<div><label>${esc(nm(p))}</label><input type="time" data-plunch="${p.id}" value="${pp?.lunch_start ? pp.lunch_start.slice(0, 5) : ""}"><label style="display:flex;gap:5px;align-items:center;font-size:12px;margin-top:4px;font-weight:500"><input type="checkbox" data-peats="${p.id}" ${pp?.eats_in ? "checked" : ""} style="width:auto"> অফিসে খায় (আঙুল লাগবে না)</label></div>`; }).join("")}</div>
+    <div class="attgrid">${people.map(p => { const pp = pers.find(x => x.user_id === p.id); return `<div><label>${esc(nm(p))}</label><input type="time" data-plunch="${p.id}" value="${pp?.lunch_start ? pp.lunch_start.slice(0, 5) : ""}"></div>`; }).join("")}</div>
   </details>` : ""}
   ${superU ? `
   <details class="card aset" ${S.attSetOpen ? "open" : ""} id="attset">
@@ -1476,6 +1477,7 @@ async function viewAttendance(main, stGiven) {
       <div><label>লাঞ্চ শুরু</label><input type="time" id="c_ls" value="${cfg.lunch_start.slice(0, 5)}"></div>
       <div><label>লাঞ্চ শেষ</label><input type="time" id="c_le" value="${cfg.lunch_end.slice(0, 5)}"></div>
       <div><label>কত মিনিট পর দেরি</label><input type="number" id="c_g" value="${cfg.grace_min}" min="0" max="120"></div>
+      <div><label>লাঞ্চ থেকে ফিরতে ছাড় (মিনিট)</label><input type="number" id="c_lg" value="${cfg.lunch_grace_min ?? 10}" min="0" max="60"></div>
       <div><label>হাজিরা চালু যেদিন থেকে</label><input type="date" id="c_sd" value="${cfg.start_day || ""}"></div>
     </div>
     <button class="btn" id="savecfg" style="margin-top:10px">💾 সেভ</button>
@@ -1597,7 +1599,7 @@ async function viewAttendance(main, stGiven) {
   main.querySelectorAll("[data-dhol]").forEach(b => b.onclick = async () => { await q(sb.from("pl_att_holidays").delete().eq("day", b.dataset.dhol)); viewAttendance(main); });
   main.querySelector("#savecfg").onclick = async () => {
     const v = (i) => main.querySelector(i).value;
-    try { await q(sb.from("pl_att_config").update({ start_time: v("#c_start"), end_time: v("#c_end"), lunch_start: v("#c_ls"), lunch_end: v("#c_le"), grace_min: Math.max(0, Math.round(+v("#c_g") || 0)), start_day: v("#c_sd") || cfg.start_day }).eq("id", 1)); await notify("✅ সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
+    try { await q(sb.from("pl_att_config").update({ start_time: v("#c_start"), end_time: v("#c_end"), lunch_start: v("#c_ls"), lunch_end: v("#c_le"), grace_min: Math.max(0, Math.round(+v("#c_g") || 0)), lunch_grace_min: Math.max(0, Math.round(+v("#c_lg") || 0)), start_day: v("#c_sd") || cfg.start_day }).eq("id", 1)); await notify("✅ সেভ হয়েছে"); viewAttendance(main); } catch (e) { notify(e.message); }
   };
 }
 
