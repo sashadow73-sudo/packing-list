@@ -1973,9 +1973,9 @@ async function viewWork(main) {
     <div class="tw"><table class="wkrank"><tbody>
     ${rows.map((r, i) => `<tr ${adm ? `data-pick="${r.p.id}"` : ""} class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${adm && r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
         <td><span class="av">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(r.p))}</b></td>
-        <td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের কাজ" : "মাসের কাজ"}</span><br>${r.w != null ? bar(Math.round(r.w / (r.wmax || 100) * 100), mode === "day" ? "#f59e0b" : "") : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
+        ${!adm ? `<td></td>` : `<td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের কাজ" : "মাসের কাজ"}</span><br>${r.w != null ? bar(Math.round(r.w / (r.wmax || 100) * 100), mode === "day" ? "#f59e0b" : "") : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
         <td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের হাজিরা" : "মাসের হাজিরা"}</span><br>${r.ap == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.ap}</b><span class="mute">/${r.amax}</span>`}</td>
-        <td><span class="mute" style="font-size:12px">কাজের নম্বর</span><br>${r.w == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.w}</b><span class="mute">/${r.wmax}</span>`}</td>
+        <td><span class="mute" style="font-size:12px">কাজের নম্বর</span><br>${r.w == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.w}</b><span class="mute">/${r.wmax}</span>`}</td>`}
         <td style="text-align:right"><span class="mute" style="font-size:11px">মোট</span><br><span class="tot">${r.t >= 0 ? r.t : "—"}</span><span class="mute">/${r.max || 120}</span></td></tr>`).join("")}
     </tbody></table></div></div>`;
   })() : ""}
@@ -1983,7 +1983,7 @@ async function viewWork(main) {
     <div style="position:relative;z-index:1;flex:1;min-width:220px">
       <h2>${adm ? esc(nm(whoP)) + "-এর কাজ" : "আজকের কাজ"}</h2>
       <div class="sub">${dLabel}${adm ? "" : " · " + esc(nm(S.me))}</div>
-      <div class="chips"><span class="chip">🏆 এই মাসে ${(() => { const m = monthSum(who); return m ? `কাজ ${BN(m.w)} · হাজিরা ${BN(m.a)} · মোট ${BN(m.t)}/${BN(m.max)}` : "—"; })()}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
+      <div class="chips"><span class="chip">🏆 ${(() => { const w = todayPctFor(who), a = (() => { const e = attEval(att.find(x => x.user_id === who && x.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === who)), today, H, attLv.find(x => x.user_id === who && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * 20) : e.st === "absent" ? 0 : null; })(); return w == null && a == null ? "আজ —" : `আজ ${BN((w ?? 0) + (a ?? 0))}/১২০`; })()}</span><span class="chip">📅 ${(() => { const m = monthSum(who); return m ? `এই মাসে ${BN(m.t)}/${BN(m.max)}` : "এই মাসে —"; })()}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
       ${adm ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><select id="wkwho" style="width:auto;min-width:160px">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select><input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto"></div>` : `<input type="date" id="wkd" value="${S.wkDay}" style="display:none">`}
     </div>
     <div class="wkring" id="wkring"><div><b id="wkringv">০%</b><small>আজ</small></div></div>
