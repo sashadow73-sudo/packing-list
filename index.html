@@ -1629,7 +1629,7 @@ const WK_TPL = {
   orders: [
     ["ওয়েবসাইটে আজ কয়টা অর্ডার এসেছে", "count", [], 5, 0, "day"], ["দিনে কয়টা অর্ডার নিলাম", "count", [], 25, 15, "day"],
     ["রাতে (৬–১২টা) কয়টা অর্ডার নিলাম", "count", [], 20, 15, "day"], ["আজ মোট অর্ডারের টাকা (ওয়েবসাইটসহ)", "team", [], 80000, 30, "day", "zapai-orders"],
-    ["কয়টা রিভিউ নিলাম", "count", [], 2, 10, "day"]],
+    ["রিভিউয়ের লিংক", "links", [], 2, 10, "day"]],
 };
 function wkPlatform(host) {
   if (/(^|\.)(facebook\.com|fb\.com|fb\.watch)$/.test(host)) return "fb";
@@ -2248,7 +2248,7 @@ async function viewWork(main) {
       if (!pick.length) return;
       const base = nextPos();
       try {
-        await q(sb.from("pl_work_items").insert(pick.map(([title, kind, platforms, target, points, period, team], k) => ({ user_id: who, title, kind, platforms, target, points, period, team: team || null, lead: kind === "team" ? !items.some(i => i.team === team && i.lead) : false, position: base + k }))));
+        await q(sb.from("pl_work_items").insert(pick.map(([title, kind, platforms, target, points, period, team], k) => ({ user_id: who, title, kind, platforms, target, points, period, team: team || null, grp: key === "orders" ? "order" : key === "social" ? "post" : null, lead: kind === "team" ? !items.some(i => i.team === team && i.lead) : false, position: base + k }))));
         S.wkEditOpen = true; await viewWork(main); wkToast(`✓ ${pick.length}টা ঘর যোগ হয়েছে`);
       } catch (e) { notify(e.message); }
     };
