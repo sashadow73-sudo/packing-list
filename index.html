@@ -1284,20 +1284,23 @@ function attEval(row, cfg, dayStr, holidays, lv) {
   if (llate) parts.push(`🍽️ লাঞ্চে দেরি ${minTxt(llate)}${lunchOpen ? " (আঙুল দেয়নি)" : ""}`);
   if (lvTxt) parts.push(lvTxt);
   if (forgot) parts.push("⚠️ আঙুল দিতে ভুলেছে");
-  if (mlate && ot >= 2) parts.push(`💪 ${minTxt(ot)} বাড়তি কাজ — দেরি থেকে ${minTxt(Math.min(mlate, Math.floor(ot / 2)))} মাফ`);
-  return { st: late ? "late" : "ok", late, mlate, llate, lunchOpen, lo, auto, forgot, work, early, ot, txt: parts.length ? parts.join(" · ") : "✅ সময়মতো" };
+  if ((mlate || llate) && ot >= 2) parts.push(`💪 ${minTxt(ot)} বাড়তি কাজ — দেরি থেকে ${minTxt(Math.min(mlate + llate, Math.floor(ot / 2)))} মাফ`);
+  return { st: late ? "late" : "ok", late, mlate, llate, lunchOpen, lo, auto, forgot, work, early, ot, lg: cfg.lunch_grace_min ?? 10, g: g, txt: parts.length ? parts.join(" · ") : "✅ সময়মতো" };
 }
 // হাজিরার দিনের নম্বর (ইউজারের নিয়ম): দিন = সকাল ১০ + বিকাল ১০ (৪ ভাগে ৫ করে)।
 // সকালে দেরি করলে ৫ কাটে, লাঞ্চ থেকে দেরিতে ফিরলে আরও ৫ (৩০ মিনিট বা বেশি দেরি হলে মোট ১০) — দুবার দেরি = দুবার কাটা। আসেনি = ০।
 function attDayPts(e) {
   if (!e || (e.st !== "ok" && e.st !== "late")) return 0;
   let p = 1;
-  // ছুটির পরে বাড়তি কাজ করলে তার অর্ধেক সময় সকালের দেরি থেকে মাফ (১ ঘণ্টা বেশি থাকলে ৩০ মিনিট দেরি কমে)
-  const ml = Math.max(0, (e.mlate || 0) - Math.floor((e.ot || 0) / 2));
-  if (ml > 15) p -= 0.25;
+  // ছুটির পরে বাড়তি কাজ করলে তার অর্ধেক সময় দেরি থেকে মাফ — আগে সকালের দেরি, বাকিটা লাঞ্চের দেরি থেকে
+  // (যেমন সকালে ৩০ + লাঞ্চে ৩০ মিনিট দেরি, ২ ঘণ্টা বাড়তি কাজ → পুরো দেরি মাফ)
+  let pool = Math.floor((e.ot || 0) / 2);
+  const ml = Math.max(0, (e.mlate || 0) - pool); pool -= (e.mlate || 0) - ml;
+  const ll = Math.max(0, (e.llate || 0) - pool);
+  if (ml > (e.g ?? 15)) p -= 0.25;
   if (ml >= 60) p -= 0.25;   // সকালে ১ ঘণ্টা বা বেশি দেরি = আরও ৫ কাটে
-  if (e.llate) p -= 0.25;
-  if (e.llate >= 30) p -= 0.25;   // লাঞ্চে ৩০ মিনিট বা বেশি দেরি = আরও ৫ কাটে
+  if (ll > (e.lg ?? 10)) p -= 0.25;
+  if (ll >= 30) p -= 0.25;   // লাঞ্চে ৩০ মিনিট বা বেশি দেরি = আরও ৫ কাটে
   return Math.max(0, p);
 }
 async function viewAttendance(main, stGiven) {
