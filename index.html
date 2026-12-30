@@ -1772,11 +1772,15 @@ async function viewWork(main) {
     for (let k = 1; k <= mEnd; k++) {
       const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break;
       if (!workDay(d)) continue;
-      its.filter(i => i.period === "day" && !isAuto(i) && !["rating", "pack", "pack_err", "pack_set"].includes(i.kind) && !(i.kind === "acheck" && d === today && !ents.some(e => e.item_id === i.id && e.day === d))).forEach(i => { possible += i.points; const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1); earned += i.points * Math.min(1, r); });
+      its.filter(i => i.period === "day" && !isAuto(i) && !["rating", "pack", "pack_err", "pack_set"].includes(i.kind) && !(i.kind === "acheck" && d === today && !ents.some(e => e.item_id === i.id && e.day === d))).forEach(i => { const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
+        if (d === today && r < 1) return;   // আজকের দিন এখনো চলছে — পূরণ না হলে আজকেরটা পরে গোনা হবে
+        possible += i.points; earned += i.points * Math.min(1, r); });
       weeks.add(wkWeekStart(d));
     }
-    weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind)) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; possible += i.points; earned += i.points * Math.min(1, doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1)); }));
-    its.filter(i => i.kind === "pack").forEach(i => monthDays().forEach(d => { const r = packRatio(i, d); if (r == null) return; possible += i.points; earned += i.points * r; }));
+    weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind)) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; const r = doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1);
+      if (i.kind !== "rating" && wkAddDays(w, 6) >= today && r < 1) return;   // সপ্তাহ শেষ হয়নি — পূরণ না হলে সপ্তাহ শেষে গোনা হবে
+      possible += i.points; earned += i.points * Math.min(1, r); }));
+    its.filter(i => i.kind === "pack").forEach(i => monthDays().forEach(d => { const r = packRatio(i, d); if (r == null || (d === today && r < 1)) return; possible += i.points; earned += i.points * r; }));
     its.filter(i => i.kind === "pack_err").forEach(i => { const r = errScore(i); if (r == null) return; possible += i.points; earned += i.points * r; });
     its.filter(isAuto).forEach(i => { const a = autoStat(i); if (a.ratio == null) return; possible += i.points; earned += i.points * a.ratio; });
     return possible ? Math.round(earned / possible * 100) : null;
