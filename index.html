@@ -1475,8 +1475,8 @@ async function viewAttendance(main, stGiven) {
   ${sup ? `<details class="card aset" ${S.attLunchOpen ? "open" : ""} id="attlunch">
     <summary>🍽️ জনপ্রতি লাঞ্চের সময়</summary>
     <p class="mute" style="margin:0 0 8px;font-size:13px">কেউ অন্য সময়ে লাঞ্চ নিতে চাইলে তার শুরু বসান — লাঞ্চ সবসময় ${minTxt(hm2min(cfg.lunch_end) - hm2min(cfg.lunch_start))}। খালি রাখলে অফিসের সময় (${BNt(cfg.lunch_start.slice(0, 5))})।</p>
-    <div class="attgrid">${people.map(p => { const pp = pers.find(x => x.user_id === p.id); return `<div><label>${esc(nm(p))}</label><input type="time" data-plunch="${p.id}" value="${pp?.lunch_start ? pp.lunch_start.slice(0, 5) : ""}"></div>`; }).join("")}</div>
-    <div style="margin-top:12px;display:flex;gap:10px;align-items:center"><button class="btn" id="lsave" disabled>💾 সেভ করুন</button><span class="mute" style="font-size:12.5px">সময় বসিয়ে বা মুছে একবারে সেভ করুন — যাদেরটা বদলেছেন শুধু তাদেরটাই বদলাবে</span></div>
+    <div class="attgrid">${people.map(p => { const pp = pers.find(x => x.user_id === p.id); return `<div><label>${esc(nm(p))}</label><input type="time" data-plunch="${p.id}" value="${pp?.lunch_start ? pp.lunch_start.slice(0, 5) : ""}"><label style="display:flex;gap:5px;align-items:center;font-size:12px;margin-top:4px;font-weight:500"><input type="checkbox" data-peats="${p.id}" ${pp?.eats_in ? "checked" : ""} style="width:auto"> 🍱 লাঞ্চে বাইরে যায় না</label></div>`; }).join("")}</div>
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center"><button class="btn" id="lsave" disabled>💾 সেভ করুন</button><span class="mute" style="font-size:12.5px">সময় বসিয়ে বা মুছে একবারে সেভ করুন। "🍱 লাঞ্চে বাইরে যায় না" টিক দিলে সাথে সাথে সেভ হয় — তার লাঞ্চের আঙুল লাগবে না, লাঞ্চের দেরিও গোনা হবে না।</span></div>
   </details>` : ""}
   ${superU ? `
   <details class="card aset" ${S.attSetOpen ? "open" : ""} id="attset">
