@@ -1794,11 +1794,11 @@ async function viewWork(main) {
     for (let k = 1; k <= mEnd; k++) {
       const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break;
       if (!workDay(d)) continue;
-      its.filter(i => i.period === "day" && !isAuto(i) && !["rating", "pack", "pack_err", "pack_set"].includes(i.kind) && !(i.kind === "acheck" && d === today && !ents.some(e => e.item_id === i.id && e.day === d))).forEach(i => { const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
+      its.filter(i => i.period === "day" && !isAuto(i) && !["rating", "pack", "pack_err", "pack_set"].includes(i.kind) && !(["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0)) && !(i.kind === "acheck" && d === today && !ents.some(e => e.item_id === i.id && e.day === d))).forEach(i => { const r = i.kind === "team" ? (teamEff(i)[d] ? teamEff(i)[d].eff : 0) / (tgtOn(i, d) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
         possible += i.points; earned += i.points * Math.min(1, r); });
       weeks.add(wkWeekStart(d));
     }
-    weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind)) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; const r = doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1);
+    weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind) && !(["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0))) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; const r = doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1);
       // চলতি সপ্তাহ: পুরো টার্গেট না, এ পর্যন্ত যত কাজের দিন গেছে সেই ভাগের টার্গেট ধরে
       let rr = r;
       if (i.kind !== "rating" && wkAddDays(w, 6) >= today) { const wd = [0, 1, 2, 3, 4, 5, 6].map(k => wkAddDays(w, k)).filter(workDay), done = wd.filter(x => x <= today).length; if (!done) return; rr = doneWeek(i, w) / ((num(i.target) || 1) * done / (wd.length || 1)); }
@@ -1827,7 +1827,11 @@ async function viewWork(main) {
   const WK_G = { post: ["📣 সোশ্যাল মিডিয়ার কাজ", "post"], order: ["🛒 অর্ডারের কাজ", "order"], web: ["🌐 ওয়েবসাইটের কাজ", "post"], store: ["📦 গুদামের কাজ", "order"], office: ["🧾 অফিসের কাজ", "order"] };
   const grpOf = (i) => WK_G[i.grp] ? i.grp : (["links", "photos"].includes(i.kind) ? "post" : "order");
   const gcls = (i) => "g-" + WK_G[grpOf(i)][1];
-  const prog = (i, d) => i.kind === "acheck" ? (ents.some(e => e.item_id === i.id && e.day === d) ? (doneOn(i, d) ? 1 : 0) : (d === today ? null : 0)) : i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? null : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (doneWeek(i, d) ? doneWeek(i, d) / 5 : null) : i.period === "week" ? doneWeek(i, d) / (num(i.target) || 1) : doneOn(i, d) / (tgtOn(i, d) || 1);
+  const prog = (i, d) => i.kind === "acheck" ? (ents.some(e => e.item_id === i.id && e.day === d) ? (doneOn(i, d) ? 1 : 0) : (d === today ? null : 0)) : i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? null : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (doneWeek(i, d) ? doneWeek(i, d) / 5 : null) : ["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0) ? null   // টার্গেট নেই = শুধু হিসাব, নম্বরে ধরা হবে না
+    : i.period === "week" ? weekProg(i, d) : doneOn(i, d) / (tgtOn(i, d) || 1);
+  // সপ্তাহের কাজ: ওই দিন পর্যন্ত এই সপ্তাহে যা হয়েছে ÷ ওই দিন পর্যন্ত যত কাজের দিন গেছে সেই ভাগের টার্গেট
+  function weekProg(i, d) { const w = wkWeekStart(d), wd = [0, 1, 2, 3, 4, 5, 6].map(k => wkAddDays(w, k)).filter(workDay), upto = wd.filter(x => x <= d);
+    if (!upto.length) return null; const got = upto.reduce((a, x) => a + doneOn(i, x), 0); return got / ((num(i.target) || 1) * upto.length / wd.length); }
   const KIND_ICON = { acheck: ["✅", "#dcfce7"], pack: ["📦", "#dcfce7"], pack_err: ["⚠️", "#fee2e2"], pack_set: ["📋", "#ffedd5"], auto_rcv: ["📦", "#ffedd5"], auto_web: ["🌐", "#e0e7ff"], auto_ret: ["↩️", "#e0f2fe"], rating: ["⭐", "#fef9c3"], links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
   const iconOf = (it) => it.kind === "links" && (it.platforms || [])[0] ? { fb: ["f", "#1877f2"], ig: ["◎", "#d62976"], yt: ["▶", "#ff0000"], tt: ["♪", "#111"] }[it.platforms[0]] : null;
   // মাসের হিসাব = প্রতিদিনের মোট নম্বর যোগ করে (কাজ ১০০ + হাজিরা ২০ = দিনে ১২০)
