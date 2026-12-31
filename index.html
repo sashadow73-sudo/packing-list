@@ -1990,6 +1990,19 @@ async function viewWork(main) {
     .wked .wkedbtn:after{content:"✏️ বদলাতে খুলুন"} .wked[open] .wkedbtn:after{content:"▲ বন্ধ করুন"}
     @media (max-width:600px){.wkhero{padding:18px}.wkring{width:80px;height:80px}.wkgrid{grid-template-columns:1fr}}
   </style>
+  ${(() => {   // অর্ডারের দল (Lamia/Mim): প্যাকারের (Mahi) ভুল পার্সেল লেখার বক্স — অর্ডার নম্বর বাধ্যতামূলক
+    if (who !== S.me.id || !items.some(i => i.user_id === S.me.id && i.kind === "pack_set" && i.active)) return "";
+    const P = [...new Set(items.filter(i => i.kind === "pack_err" && i.active && i.user_id !== S.me.id && brOf(i.user_id) === brOf(S.me.id)).map(i => i.user_id))].map(id => people.find(p => p.id === id)).filter(Boolean);
+    if (!P.length) return "";
+    const st = { open: "নতুন", accepted: "✅ মেনে নিয়েছে", disputed: "❓ আপত্তি করেছে" };
+    const mineE = packErrs.filter(e => e.reported_by === S.me.id).slice(0, 8);
+    return `<div class="card" style="border:1px solid #fecaca;background:#fff7f7;padding:14px 16px"><b style="font-size:15px">⚠️ ভুল পার্সেল ধরেছেন? ${P.map(p => esc(nm(p))).join(", ")}-এর ভুল লিখুন</b>
+      <div class="mute" style="font-size:12.5px;margin:3px 0 8px">ক্রেতা ভুল মাল পেলে এখানে লিখুন — যে অর্ডারে ভুল হয়েছে তার নম্বর দিতেই হবে। প্রতিটা ভুলে প্যাকারের নম্বর কাটবে।</div>
+      <div class="pkrow" style="flex-wrap:wrap;gap:8px">${P.length > 1 ? `<select id="perr_u" style="width:auto">${P.map(p => `<option value="${p.id}">${esc(nm(p))}</option>`).join("")}</select>` : `<input type="hidden" id="perr_u" value="${P[0].id}">`}
+        <input id="perr_o" placeholder="${esc(brOf(S.me.id))}-এর অর্ডার নম্বর *" style="width:170px"><input id="perr_w" placeholder="কী ভুল — যেমন: সাইজ ৯০ এর বদলে ১০০ গেছে" style="flex:1;min-width:200px">
+        <input id="perr_d" type="date" value="${today}" max="${today}" style="width:auto" title="কবে প্যাক হয়েছিল"><button class="btn bad sm" id="perr_add">⚠️ ভুল লিখুন</button></div>
+      ${mineE.length ? `<div class="pkerrs" style="margin-top:8px">${mineE.map(e => `<div class="pke"><div><b>#${esc(e.order_no || "—")}</b> — ${esc(e.what)} <span class="mute">· ${new Date(e.day + "T12:00:00").toLocaleDateString("bn-BD", { day: "numeric", month: "short" })} · ${st[e.status] || ""}</span>${e.packer_note ? `<div class="mute">💬 ${esc(e.packer_note)}</div>` : ""}</div><div class="pka"><button class="btn ghost sm" data-perrdel="${e.id}" title="মুছুন">🗑</button></div></div>`).join("")}</div>` : ""}</div>`;
+  })()}
   ${(() => {   // যাকে তারা দেওয়ার দায়িত্ব দেওয়া (যেমন Lamia/Mim → Mahi): নিজের পাতায় আজকের তারা দেওয়ার বক্স
     const R = items.filter(i => i.kind === "rating" && i.period === "day" && i.active && (i.raters || []).includes(S.me.id) && i.user_id !== S.me.id);
     if (!R.length || who !== S.me.id || S.wkDay !== today) return "";
@@ -2197,8 +2210,6 @@ async function viewWork(main) {
       body.querySelector("[data-pks]")?.addEventListener("click", () => run("pl_pack_done", { p_day: S.wkDay, p_packed: Math.round(num(val("[data-pk]"))) }));
       body.querySelector("[data-pqs]")?.addEventListener("click", () => { const t = (val("[data-pq]") || "").trim(); if (!t) return notify("কী মিলছে না লিখুন"); run("pl_pack_question", { p_day: S.wkDay, p_text: t }); });
       body.querySelector("[data-pans]")?.addEventListener("click", () => { const t = (val("[data-pa]") || "").trim(); if (!t) return notify("উত্তর লিখুন"); run("pl_pack_answer", { p_brand: br, p_day: S.wkDay, p_text: t, p_resolved: true }); });
-      if (isSet && canEdit) { (async () => { try { const pk = await q(sb.rpc("pl_packers", { p_brand: br })); if (!pk.length) return; const box = document.createElement("div"); box.className = "pkrow"; box.innerHTML = `<select data-ep style="width:auto">${pk.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select><input data-eo placeholder="অর্ডার নং" style="width:100px"><input data-ew placeholder="কী ভুল — যেমন: সাইজ ৯০ এর বদলে ১০০ গেছে" style="flex:1"><button class="btn bad sm" data-ea>⚠️ ভুল লিখুন</button>`; body.appendChild(box);
-        box.querySelector("[data-ea]").onclick = () => { const w = box.querySelector("[data-ew]").value.trim(); if (!w) return notify("কী ভুল হয়েছে লিখুন"); run("pl_pack_err_add", { p_user: box.querySelector("[data-ep]").value, p_order: box.querySelector("[data-eo]").value.trim(), p_what: w, p_day: null }); }; } catch (e) { console.warn(e); } })(); }
     } else if (it.kind === "pack_err") {
       const E2 = errsOf(it), canAdd = isAdmin() && who !== S.me.id;
       const st = { open: ["নতুন", "#fef3c7", "#92400e"], accepted: ["✅ মেনে নিয়েছে", "#dcfce7", "#166534"], disputed: ["❓ আপত্তি", "#fee2e2", "#991b1b"] };
@@ -2210,7 +2221,7 @@ async function viewWork(main) {
         row.querySelector("[data-eacc]")?.addEventListener("click", () => run("pl_pack_err_mark", { p_id: id, p_status: "accepted", p_note: null }));
         row.querySelector("[data-edis]")?.addEventListener("click", () => { const n = row.querySelector("[data-enote]").value.trim(); if (!n) return notify("কেন আপনার ভুল না, লিখুন"); run("pl_pack_err_mark", { p_id: id, p_status: "disputed", p_note: n }); });
         row.querySelector("[data-edel]")?.addEventListener("click", async () => { if (await ask("এই ভুলটা মুছে ফেলবেন?")) run("pl_pack_err_del", { p_id: id }); }); });
-      body.querySelector("[data-ea]")?.addEventListener("click", () => { const w = body.querySelector("[data-ew]").value.trim(); if (!w) return notify("কী ভুল হয়েছে লিখুন"); run("pl_pack_err_add", { p_user: who, p_order: body.querySelector("[data-eo]").value.trim(), p_what: w, p_day: null }); });
+      body.querySelector("[data-ea]")?.addEventListener("click", () => { const w = body.querySelector("[data-ew]").value.trim(); if (!body.querySelector("[data-eo]").value.trim()) return notify("যে অর্ডারে ভুল হয়েছে তার নম্বর লিখুন"); if (!w) return notify("কী ভুল হয়েছে লিখুন"); run("pl_pack_err_add", { p_user: who, p_order: body.querySelector("[data-eo]").value.trim(), p_what: w, p_day: null }); });
     } else if (isAuto(it)) {
       const a = autoStat(it), due = it.due_days ?? 1;
       const rule = { auto_rcv: `লট পৌঁছানোর ${BN(due)} দিনের মধ্যে "মাল মেলান" করতে হবে`, auto_web: `মাল মেলানোর ${BN(due)} দিনের মধ্যে লটে "ওয়েবসাইটে তোলা হয়েছে" চাপতে হবে`, auto_ret: `ফেরত মাল পৌঁছানোর ${BN(due)} দিনের মধ্যে এক্সচেঞ্জ পাতায় "ওয়েবসাইটে তোলা" টিক দিতে হবে` }[it.kind];
@@ -2351,6 +2362,11 @@ async function viewWork(main) {
   main.querySelector("#wkwho").onchange = (e) => { S.wkWho = e.target.value; S.wkAuto = false; viewWork(main); };
   main.querySelectorAll("[data-pick]").forEach(tr => tr.onclick = () => { S.wkWho = tr.dataset.pick; S.wkAuto = false; if ((S.wkRankMode || "day") === "day" && S.wkRankDay) S.wkDay = S.wkRankDay; if (S.tab === "scores") go("work"); else viewWork(main); });
   main.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { S.wkRankMode = b.dataset.rm; viewWork(main); });
+  main.querySelector("#perr_add")?.addEventListener("click", async () => {
+    const o = main.querySelector("#perr_o").value.trim(), w = main.querySelector("#perr_w").value.trim();
+    if (!o) return notify("যে অর্ডারে ভুল হয়েছে তার নম্বর লিখুন"); if (!w) return notify("কী ভুল হয়েছে লিখুন");
+    try { await q(sb.rpc("pl_pack_err_add", { p_user: main.querySelector("#perr_u").value, p_order: o, p_what: w, p_day: main.querySelector("#perr_d").value || null })); wkToast("⚠️ ভুলটা লেখা হয়েছে"); viewWork(main); } catch (e) { notify(e.message); } });
+  main.querySelectorAll("[data-perrdel]").forEach(b => b.onclick = async () => { if (!await ask("এই ভুলটা মুছে ফেলবেন?")) return; try { await q(sb.rpc("pl_pack_err_del", { p_id: b.dataset.perrdel })); viewWork(main); } catch (e) { notify(e.message); } });
   main.querySelectorAll("[data-rbox]").forEach(box => box.querySelectorAll("[data-rs]").forEach(b => b.onclick = async () => {
     const v = +b.dataset.rs, row = { item_id: box.dataset.rbox, user_id: box.dataset.ru, day: today, value: v, updated_at: new Date().toISOString() };
     try { await q(sb.from("pl_work_entries").upsert(row)); for (let k = ents.length - 1; k >= 0; k--) if (ents[k].item_id === row.item_id && ents[k].day === today) ents.splice(k, 1); ents.push(row);
