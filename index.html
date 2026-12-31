@@ -1710,7 +1710,7 @@ async function viewWork(main) {
   const mFrom = S.wkMonth + "-01", mEnd = new Date(+S.wkMonth.slice(0, 4), +S.wkMonth.slice(5, 7), 0).getDate(), mTo = S.wkMonth + "-" + String(mEnd).padStart(2, "0");
   const qFrom = [mFrom, wkWeekStart(mFrom), wkWeekStart(S.wkDay)].sort()[0], qTo = [mTo, S.wkDay, wkAddDays(wkWeekStart(S.wkDay), 6)].sort().reverse()[0];
   const mine = (b) => b, aFrom = wkAddDays(mFrom, -10);
-  const [cfg, hols, people, items, ents, links, photos, att, attPers, attLv, teamRows, aLots, aEx, packDays, packErrs] = await Promise.all([
+  const [cfg, hols, people, items, ents, links, photos, att, attPers, attLv, teamRows, aLots, aEx, packDays, packErrs, hist] = await Promise.all([
     q(sb.from("pl_att_config").select("*").eq("id", 1).single()), q(sb.from("pl_att_holidays").select("*")),
     q(sb.rpc("pl_staff_list")).catch(() => [S.me]),
     q(mine(sb.from("pl_work_items").select("*")).order("position").order("created_at")),
@@ -1725,7 +1725,12 @@ async function viewWork(main) {
     q(sb.from("pl_exchanges").select("id,kind,brand,orig_order_no,return_items,return_qty,return_received,received_at,web_restocked,restocked_at,restocked_by").gte("received_at", aFrom)).catch(() => []),
     q(sb.from("pl_pack_days").select("*").gte("day", qFrom).lte("day", qTo)).catch(() => []),
     q(sb.from("pl_pack_errors").select("*").gte("day", qFrom).lte("day", qTo).order("created_at", { ascending: false })).catch(() => []),
+    q(sb.from("pl_work_item_hist").select("*").order("valid_from")).catch(() => []),
   ]);
+  // ঘরের নিয়ম দিনভিত্তিক: যেদিন টার্গেট/নম্বর বদলানো হয় সেদিন থেকে নতুন, আগের দিন আগের নিয়মে; যোগ করার আগের দিনে ঘরটাই নেই
+  const HI = {}; hist.forEach(h => (HI[h.item_id] = HI[h.item_id] || []).push(h));
+  const itOn = (i, d) => { const R = HI[i.id]; if (!R) return i; let r = null; for (const x of R) if (x.valid_from <= d) r = x; return r ? { ...i, kind: r.kind ?? i.kind, target: r.target ?? i.target, period: r.period ?? i.period, points: r.points ?? i.points, active: r.active ?? i.active } : null; };
+  const itemsOn = (uid, d) => items.filter(i => i.user_id === uid).map(i => itOn(i, d)).filter(Boolean);
   const H = Object.fromEntries(hols.map(h => [h.day, h.note || " "]));
   if (!S.wkWho || !people.some(p => p.id === S.wkWho)) { S.wkWho = adm ? (people.find(p => p.id !== S.me.id) || people[0]).id : S.me.id; S.wkAuto = true; }
   let who = adm ? S.wkWho : S.me.id;
@@ -1840,19 +1845,19 @@ async function viewWork(main) {
   const KIND_ICON = { acheck: ["✅", "#dcfce7"], pack: ["📦", "#dcfce7"], pack_err: ["⚠️", "#fee2e2"], pack_set: ["📋", "#ffedd5"], auto_rcv: ["📦", "#ffedd5"], auto_web: ["🌐", "#e0e7ff"], auto_ret: ["↩️", "#e0f2fe"], rating: ["⭐", "#fef9c3"], links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
   const iconOf = (it) => it.kind === "links" && (it.platforms || [])[0] ? { fb: ["f", "#1877f2"], ig: ["◎", "#d62976"], yt: ["▶", "#ff0000"], tt: ["♪", "#111"] }[it.platforms[0]] : null;
   // মাসের হিসাব = প্রতিদিনের মোট নম্বর যোগ করে (কাজ ১০০ + হাজিরা ২০ = দিনে ১২০)
-  const dayWorkPts = (uid, d) => { const its = items.filter(i => i.user_id === uid && i.active && i.points > 0 && prog(i, d) != null); const tot = its.reduce((a, i) => a + i.points, 0); return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, d)), 0) / tot * 100) : null; };
+  const dayWorkPts = (uid, d) => { const its = itemsOn(uid, d).filter(i => i.active && i.points > 0 && prog(i, d) != null); const tot = its.reduce((a, i) => a + i.points, 0); return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, d)), 0) / tot * 100) : null; };
   const dayAttPts = (uid, d) => { const e = attEval(att.find(a => a.user_id === uid && a.day === d), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), d, H, attLv.find(x => x.user_id === uid && x.day === d)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * 20) : e.st === "absent" ? 0 : null; };
   const monthSum = (uid) => { let w = 0, a = 0, days = 0, any = false;
     for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (!workDay(d)) continue;
       const dw = dayWorkPts(uid, d), da = dayAttPts(uid, d); if (dw == null && da == null) continue; any = true; days++; w += dw ?? 0; a += da ?? 0; }
     return any ? { w, a, t: w + a, max: days * 120, days } : null; };
   const todayPctFor = (uid) => {   // কারও আজকের কাজ কত % হলো (সব ঘর মিলিয়ে, অসম্পূর্ণগুলোসহ)
-    const its = items.filter(i => i.user_id === uid && i.active && i.points > 0 && prog(i, today) != null);
+    const its = itemsOn(uid, today).filter(i => i.active && i.points > 0 && prog(i, today) != null);
     const tot = its.reduce((a, i) => a + i.points, 0);
     return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, today)), 0) / tot * 100) : null;
   };
   const todayPct = () => {
-    const its = myItems.filter(i => i.active && i.points > 0 && prog(i, S.wkDay) != null);
+    const its = myItems.map(i => itOn(i, S.wkDay)).filter(i => i && i.active && i.points > 0 && prog(i, S.wkDay) != null);
     const tot = its.reduce((a, i) => a + i.points, 0);
     return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, S.wkDay)), 0) / tot * 100) : 0;
   };
@@ -2107,7 +2112,7 @@ async function viewWork(main) {
   const flash = (el) => { const s = el.querySelector(".wksaved"); if (!s) return; s.classList.add("on"); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove("on"), 1400); };
   // দুই ভাগ: সোশ্যাল মিডিয়ার কাজ আর অর্ডারের কাজ — প্রতিটা ভাগের আজকের % আলাদা
   const isPost = (i) => ["links", "photos"].includes(i.kind);
-  const groupPct = (L) => { const its = L.filter(i => i.points > 0 && prog(i, S.wkDay) != null), tot = its.reduce((a, i) => a + i.points, 0); return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, S.wkDay)), 0) / tot * 100) : null; };
+  const groupPct = (L) => { const its = L.map(i => itOn(i, S.wkDay)).filter(i => i && i.active && i.points > 0 && prog(i, S.wkDay) != null), tot = its.reduce((a, i) => a + i.points, 0); return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, S.wkDay)), 0) / tot * 100) : null; };
   const actItems = myItems.filter(i => i.active);
   const groups = Object.keys(WK_G).map(k => [k, WK_G[k][0], actItems.filter(i => grpOf(i) === k)]).filter(g => g[2].length);
   const secHead = (key, title, L) => { const h = document.createElement("div"); h.className = "wkgh g-" + WK_G[key][1]; h.dataset.g = key; h.innerHTML = `<b>${title}</b><span class="c">${BN(L.length)}টা কাজ</span><span class="p" data-gp></span>`; return h; };
