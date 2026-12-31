@@ -2674,6 +2674,7 @@ function pricingHtml(P, lc, hidden, cg) {
           ${f.item.product_name_cn && f.item.product_name ? `<div class="mute">${esc(f.item.product_name_cn)}</div>` : ""}
           <div class="mute">${G.rows.length} কালার/সাইজ · ${gq} পিস</div></div>
         <div class="pg-in">
+          <label><span class="lg">বিক্রির দাম ৳ — সব সাইজে</span><span class="sh">নিজের দাম ৳ (সব)</span><input class="g-ovr" type="number" step="1" value="${same("override") && f.override != null ? f.override : ""}" placeholder="${same("override") ? "—" : "ভিন্ন ভিন্ন"}"><span class="pg-hint">এক জায়গায় লিখলে এই পণ্যের সব সাইজে বসবে</span></label>
           <label><span class="lg">দাম (¥) — সব লাইনে</span><span class="sh">দাম ¥ (সব)</span><input class="g-cny" type="number" step="0.01" value="${same("cny") && f.cny ? f.cny : ""}" placeholder="${same("cny") ? "0" : "ভিন্ন ভিন্ন"}"></label>
           <label><span class="lg">ওজন (গ্রাম) — সব লাইনে</span><span class="sh">ওজন গ্রাম (সব)</span><input class="g-wg" type="number" step="1" value="${same("weight_g") ? (f.weight_g ?? "") : ""}" placeholder="${same("weight_g") ? "" : "ভিন্ন ভিন্ন"}"><span class="pg-hint wg-hint"></span></label>
           <label>লাভ %<div class="stepper"><button type="button" class="st-dn">−</button><input class="g-mg" type="number" step="1" value="${same("ownMargin") ? (f.ownMargin ?? "") : ""}" placeholder=""><button type="button" class="st-up">+</button></div><span class="pg-hint mg-hint"></span></label>
@@ -2770,7 +2771,7 @@ function bindPricing(main, lot, items, costs, lc) {
   // পণ্যের কার্ডের ঘর → ওই পণ্যের সব কালার/সাইজে বসে
   main.querySelectorAll(".pg").forEach(pg => {
     const ids = groupIds(pg);
-    const rowCls = { unit_price_cny: ".r-cny", weight_g: ".r-wg" };
+    const rowCls = { unit_price_cny: ".r-cny", weight_g: ".r-wg", sell_price_override: ".ovr" };
     const bind = (cls, key, extra) => { const el = pg.querySelector(cls);
       el.addEventListener("input", () => { ids.forEach(id => { C[id][key] = key === "unit_price_cny" ? (nv(el) ?? 0) : nv(el); if (extra) extra(id);
         if (rowCls[key]) { const ri = pg.querySelector(`tr[data-id="${id}"] ${rowCls[key]}`); if (ri) ri.value = el.value; } }); changed(); });
@@ -2783,6 +2784,8 @@ function bindPricing(main, lot, items, costs, lc) {
         if (document.activeElement !== head) { head.value = same && vals[0] !== 0 ? vals[0] : ""; head.placeholder = same ? (key === "weight_g" ? "" : "0") : "ভিন্ন ভিন্ন"; }
       });
       const wh = pg.querySelector(".wg-hint"); if (wh && pg.querySelector(".g-wg").placeholder === "ভিন্ন ভিন্ন") wh.textContent = "লাইনে আলাদা আলাদা দেওয়া আছে";
+      const go = pg.querySelector(".g-ovr"), ov = ids.map(id => C[id].sell_price_override ?? ""), os = ov.every(x => String(x) === String(ov[0]));
+      if (go && document.activeElement !== go) { go.value = os ? ov[0] : ""; go.placeholder = os ? "—" : "ভিন্ন ভিন্ন"; }
     };
     pg.querySelectorAll("tr[data-id]").forEach(tr => {
       const id = tr.dataset.id;
@@ -2792,6 +2795,7 @@ function bindPricing(main, lot, items, costs, lc) {
     });
     bind(".g-cny", "unit_price_cny");
     bind(".g-wg", "weight_g");
+    bind(".g-ovr", "sell_price_override");
     bind(".g-mg", "margin_pct", (id) => { C[id].sell_price_override = null; const o = pg.querySelector(`tr[data-id="${id}"] .ovr`); if (o) o.value = ""; });
     const inp = pg.querySelector(".g-mg");
     const bump = (d) => { const cur = inp.value.trim() === "" ? num(main.querySelector("#m").value || S.settings.margin_pct) : num(inp.value); inp.value = Math.max(0, cur + d); inp.dispatchEvent(new Event("input")); now(); };
@@ -2799,7 +2803,7 @@ function bindPricing(main, lot, items, costs, lc) {
     pg.querySelector(".st-up").onclick = () => bump(5);
     pg.querySelectorAll(".ovr").forEach(o => {
       const id = o.closest("tr").dataset.id;
-      o.addEventListener("input", () => { C[id].sell_price_override = nv(o); changed(); });
+      o.addEventListener("input", () => { C[id].sell_price_override = nv(o); syncHead(); changed(); });
       o.addEventListener("change", now);
     });
   });
