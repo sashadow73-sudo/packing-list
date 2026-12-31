@@ -1991,7 +1991,7 @@ async function viewWork(main) {
     @media (max-width:600px){.wkhero{padding:18px}.wkring{width:80px;height:80px}.wkgrid{grid-template-columns:1fr}}
   </style>
   ${(() => {   // অর্ডারের দল (Lamia/Mim): প্যাকারের (Mahi) ভুল পার্সেল লেখার বক্স — অর্ডার নম্বর বাধ্যতামূলক
-    if (who !== S.me.id || !items.some(i => i.user_id === S.me.id && i.kind === "pack_set" && i.active)) return "";
+    if (who !== S.me.id || !items.some(i => i.user_id === S.me.id && i.kind === "pack_set")) return "";
     const P = [...new Set(items.filter(i => i.kind === "pack_err" && i.active && i.user_id !== S.me.id && brOf(i.user_id) === brOf(S.me.id)).map(i => i.user_id))].map(id => people.find(p => p.id === id)).filter(Boolean);
     if (!P.length) return "";
     const st = { open: "নতুন", accepted: "✅ মেনে নিয়েছে", disputed: "❓ আপত্তি করেছে" };
