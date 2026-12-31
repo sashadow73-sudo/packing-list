@@ -2207,7 +2207,7 @@ async function viewWork(main) {
       });
     } else if (it.kind === "links" || it.kind === "ids") {
       const mine = links.filter(l => l.item_id === it.id && l.day === S.wkDay);
-      body.innerHTML = `${mine.length ? `<div class="wkchips" style="margin-bottom:10px">${mine.map(l => `<div class="wkchip"><span>${WK_PFI[l.platform] || "🔗"}</span>${it.kind === "ids" ? `<b style="flex:1">${esc(l.url)}</b>` : `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url.replace(/^https?:\/\/(www\.)?/, ""))}</a>`}${canEdit ? `<button class="x" data-dl="${l.id}" title="মুছুন">✕</button>` : ""}</div>`).join("")}</div>` : ""}
+      body.innerHTML = `${mine.length ? `<div class="wkchips" style="margin-bottom:10px">${mine.map(l => `<div class="wkchip"><span>${WK_PFI[l.platform] || "🔗"}</span>${it.kind === "ids" ? `<b style="flex:1">${esc(l.url)}</b>` : `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url.replace(/^https?:\/\/(www\.)?/, ""))}</a>`}${canEdit || sadm ? `<button class="x" data-dl="${l.id}" title="${canEdit ? "মুছুন" : "ভুল লিংক — মুছে দিন (নম্বর থেকেও বাদ যাবে)"}">✕</button>` : ""}</div>`).join("")}</div>` : ""}
         ${canEdit ? `<div class="wkadd"><textarea rows="1" placeholder="${it.kind === "ids" ? "অর্ডার নম্বর দিন" : "লিংক পেস্ট করুন"}"></textarea><button data-addl>যোগ</button></div>` : ""}`;
       const ab = body.querySelector("[data-addl]");
       if (ab) ab.onclick = async () => {
@@ -2228,7 +2228,9 @@ async function viewWork(main) {
         if (bad.length) { await notify(`${ok ? ok + "টা যোগ হয়েছে। " : ""}এগুলো নেওয়া হয়নি:\n• ` + bad.join("\n• ")); }
         viewWork(main);
       };
-      body.querySelectorAll("[data-dl]").forEach(b => b.onclick = async () => { await q(sb.from("pl_work_links").delete().eq("id", b.dataset.dl)); viewWork(main); });
+      body.querySelectorAll("[data-dl]").forEach(b => b.onclick = async () => {
+        if (!canEdit && !await ask(`${nm(whoP)}-এর এই লিংকটা ভুল? মুছে দিলে নম্বর থেকেও বাদ যাবে।`)) return;
+        try { await q(sb.from("pl_work_links").delete().eq("id", b.dataset.dl)); if (!canEdit) wkToast("🗑 ভুল লিংক মুছে দেওয়া হয়েছে"); viewWork(main); } catch (e) { notify(e.message); } });
     } else if (it.kind === "team") {
       const r = teamRow(it, S.wkDay), mates = items.filter(i => i.team === it.team && i.active).map(i => nm(people.find(p => p.id === i.user_id) || (i.user_id === S.me.id ? S.me : null))).filter(Boolean);
       const by = r?.updated_by ? nm(people.find(p => p.id === r.updated_by) || (r.updated_by === S.me.id ? S.me : null)) : "";
@@ -2253,7 +2255,7 @@ async function viewWork(main) {
       const tts = body.querySelector("[data-tts]"); if (tts) tts.onclick = () => up({ target: Math.max(0, num(body.querySelector("[data-tt]").value)) }).catch(e => notify(e.message));
     } else if (it.kind === "photos") {
       const mine = dayPhotos.filter(f => f.item_id === it.id), needL = num(it.target) > 0;   // টার্গেটের ছবি: প্রতিটা ক্যাটাগরির একটাই ছবি, নাম দিয়ে
-      body.innerHTML = `${mine.length ? `<div class="wkph" style="margin-bottom:10px">${mine.map(f => `<span title="${esc(f.label || "")}"><a href="${signed[f.path] || "#"}" target="_blank"><img src="${signed[f.path] || ""}" alt=""></a>${f.label ? `<em class="wkphl">${esc(f.label)}</em>` : ""}${canEdit ? `<button class="x" data-dp="${f.id}" data-path="${esc(f.path)}">×</button>` : ""}</span>`).join("")}</div>` : ""}
+      body.innerHTML = `${mine.length ? `<div class="wkph" style="margin-bottom:10px">${mine.map(f => `<span title="${esc(f.label || "")}"><a href="${signed[f.path] || "#"}" target="_blank"><img src="${signed[f.path] || ""}" alt=""></a>${f.label ? `<em class="wkphl">${esc(f.label)}</em>` : ""}${canEdit || sadm ? `<button class="x" data-dp="${f.id}" data-path="${esc(f.path)}" title="${canEdit ? "মুছুন" : "ভুল ছবি — মুছে দিন (নম্বর থেকেও বাদ যাবে)"}">×</button>` : ""}</span>`).join("")}</div>` : ""}
         ${canEdit ? (needL ? `<div class="pkrow" style="margin-top:0"><input data-lbl placeholder="ক্যাটাগরি / প্রোডাক্টের নাম — যেমন: বেবি ফ্রক" style="flex:1"></div><label class="wkup" data-upl style="margin-top:8px;opacity:.5;pointer-events:none">📷 <span data-msg>নাম লিখে ছবি দিন (একটা ক্যাটাগরির একটাই ছবি গোনা হবে)</span><input type="file" accept="image/*" hidden></label>`
           : `<label class="wkup">📷 <span data-msg>ছবি যোগ করুন</span><input type="file" accept="image/*" multiple hidden></label>`) : ""}`;
       const lbl = body.querySelector("[data-lbl]"), upl = body.querySelector("[data-upl]");
@@ -2279,7 +2281,7 @@ async function viewWork(main) {
         viewWork(main);
       };
       body.querySelectorAll("[data-dp]").forEach(b => b.onclick = async () => {
-        if (!await ask("ছবিটা মুছবেন?")) return;
+        if (!await ask(canEdit ? "ছবিটা মুছবেন?" : `${nm(whoP)}-এর এই ছবিটা ভুল? মুছে দিলে নম্বর থেকেও বাদ যাবে।`)) return;
         await sb.storage.from("work-photos").remove([b.dataset.path]); await q(sb.from("pl_work_photos").delete().eq("id", b.dataset.dp)); viewWork(main);
       });
     } else {
