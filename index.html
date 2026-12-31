@@ -1290,6 +1290,8 @@ function attEval(row, cfg, dayStr, holidays, lv) {
 }
 // হাজিরার দিনের নম্বর (ইউজারের নিয়ম): দিন = সকাল ১০ + বিকাল ১০ (৪ ভাগে ৫ করে)।
 // সকালে দেরি করলে ৫ কাটে, লাঞ্চ থেকে দেরিতে ফিরলে আরও ৫ (৩০ মিনিট বা বেশি দেরি হলে মোট ১০) — দুবার দেরি = দুবার কাটা। আসেনি = ০।
+// দিনের নম্বর: কাজ ৬০ + হাজিরা ৪০ = ১০০ (ইউজারের সিদ্ধান্ত, ৩১ ডিসেম্বর ২০২৬; আগে ছিল ১০০ + ২০)
+const WMAX = 60, AMAX = 40, DMAX = WMAX + AMAX;
 function attDayPts(e) {
   if (!e || (e.st !== "ok" && e.st !== "late")) return 0;
   let p = 1;
@@ -1526,7 +1528,7 @@ async function viewAttendance(main, stGiven) {
   const drawDays = (uid) => {
     const p = people.find(x => x.id === uid) || S.me;
     main.querySelector("#daylist").innerHTML = `${sup ? `<h3 style="margin:12px 0 6px;font-size:15px">${esc(nm(p))}</h3>` : ""}<div class="tw"><table class="atttab"><thead><tr><th>তারিখ</th><th>আসা</th><th>লাঞ্চ</th><th>যাওয়া</th><th>অবস্থা</th><th>কাজ</th></tr></thead><tbody>
-      ${monthDays.slice().reverse().map(d => { const r = rowOf(uid, d), e = EV(uid, d); return `<tr><td>${d.slice(8)} ${new Date(d + "T12:00:00").toLocaleDateString(LOC(), { weekday: "short" })}</td><td>${t12(attT(r?.in_at))}</td><td>${r?.lunch_out_at ? t12(attT(r.lunch_out_at)) + "–" + (r.lunch_in_at ? t12(attT(r.lunch_in_at)) : "…") : ""}</td><td>${t12(attT(r?.out_at))}</td><td class="${e.st}">${e.txt}${r?.manual ? ` <span class="mute">(হাতে${r.note ? ": " + esc(r.note) : ""})</span>` : ""}${e.early ? ` <span class="late">· আগে গেছে ${minTxt(e.early)}</span>` : ""}${e.st === "ok" || e.st === "late" ? ` <span class="mute">· নম্বর ${BNd(Math.round(attDayPts(e) * 20))}/২০</span>` : ""}</td><td>${e.work ? minTxt(e.work) : ""}</td></tr>`; }).join("")}
+      ${monthDays.slice().reverse().map(d => { const r = rowOf(uid, d), e = EV(uid, d); return `<tr><td>${d.slice(8)} ${new Date(d + "T12:00:00").toLocaleDateString(LOC(), { weekday: "short" })}</td><td>${t12(attT(r?.in_at))}</td><td>${r?.lunch_out_at ? t12(attT(r.lunch_out_at)) + "–" + (r.lunch_in_at ? t12(attT(r.lunch_in_at)) : "…") : ""}</td><td>${t12(attT(r?.out_at))}</td><td class="${e.st}">${e.txt}${r?.manual ? ` <span class="mute">(হাতে${r.note ? ": " + esc(r.note) : ""})</span>` : ""}${e.early ? ` <span class="late">· আগে গেছে ${minTxt(e.early)}</span>` : ""}${e.st === "ok" || e.st === "late" ? ` <span class="mute">· নম্বর ${BNd(Math.round(attDayPts(e) * AMAX))}/${BN(AMAX)}</span>` : ""}</td><td>${e.work ? minTxt(e.work) : ""}</td></tr>`; }).join("")}
     </tbody></table></div>`;
   };
   if (!sup) drawDays(S.me.id);
@@ -1854,13 +1856,15 @@ async function viewWork(main) {
     if (!wd.length || wd[wd.length - 1] > today) return null; return wd.reduce((a, x) => a + doneOn(i, x), 0) / (num(i.target) || 1); }
   const KIND_ICON = { acheck: ["✅", "#dcfce7"], pack: ["📦", "#dcfce7"], pack_err: ["⚠️", "#fee2e2"], pack_set: ["📋", "#ffedd5"], auto_rcv: ["📦", "#ffedd5"], auto_web: ["🌐", "#e0e7ff"], auto_ret: ["↩️", "#e0f2fe"], rating: ["⭐", "#fef9c3"], links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
   const iconOf = (it) => it.kind === "links" && (it.platforms || [])[0] ? { fb: ["f", "#1877f2"], ig: ["◎", "#d62976"], yt: ["▶", "#ff0000"], tt: ["♪", "#111"] }[it.platforms[0]] : null;
-  // মাসের হিসাব = প্রতিদিনের মোট নম্বর যোগ করে (কাজ ১০০ + হাজিরা ২০ = দিনে ১২০)
-  const dayWorkPts = (uid, d) => { const its = itemsOn(uid, d).filter(i => i.active && i.points > 0 && prog(i, d) != null); const tot = its.reduce((a, i) => a + i.points, 0); return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, d)), 0) / tot * 100) : null; };
-  const dayAttPts = (uid, d) => { const e = attEval(att.find(a => a.user_id === uid && a.day === d), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), d, H, attLv.find(x => x.user_id === uid && x.day === d)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * 20) : e.st === "absent" ? 0 : null; };
+  // মাসের হিসাব = প্রতিদিনের মোট নম্বর যোগ করে (কাজ ৬০ + হাজিরা ৪০ = দিনে ১০০)
+  const wpts = (pct) => pct == null ? null : Math.round(pct * WMAX / 100);   // কাজের % → কাজের নম্বর (৬০-এর মধ্যে)
+  const dayWorkPts = (uid, d) => wpts(dayWorkPct(uid, d));
+  const dayWorkPct = (uid, d) => { const its = itemsOn(uid, d).filter(i => i.active && i.points > 0 && prog(i, d) != null); const tot = its.reduce((a, i) => a + i.points, 0); return tot ? Math.round(its.reduce((a, i) => a + i.points * Math.min(1, prog(i, d)), 0) / tot * 100) : null; };
+  const dayAttPts = (uid, d) => { const e = attEval(att.find(a => a.user_id === uid && a.day === d), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), d, H, attLv.find(x => x.user_id === uid && x.day === d)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * AMAX) : e.st === "absent" ? 0 : null; };
   const monthSum = (uid) => { let w = 0, a = 0, days = 0, any = false;
     for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (!workDay(d)) continue;
       const dw = dayWorkPts(uid, d), da = dayAttPts(uid, d); if (dw == null && da == null) continue; any = true; days++; w += dw ?? 0; a += da ?? 0; }
-    return any ? { w, a, t: w + a, max: days * 120, days } : null; };
+    return any ? { w, a, t: w + a, max: days * DMAX, days } : null; };
   const todayPctFor = (uid) => {   // কারও আজকের কাজ কত % হলো (সব ঘর মিলিয়ে, অসম্পূর্ণগুলোসহ)
     const its = itemsOn(uid, today).filter(i => i.active && i.points > 0 && prog(i, today) != null);
     const tot = its.reduce((a, i) => a + i.points, 0);
@@ -2032,42 +2036,42 @@ async function viewWork(main) {
     const attToday = (uid) => { const e = attEval(att.find(a => a.user_id === uid && a.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), today, H, attLv.find(x => x.user_id === uid && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * 100) : e.st === "absent" ? 0 : null; };
     const rows = people.filter(p => adm || items.some(x => x.user_id === p.id && x.active)).map(p => {
       // কাজের নম্বর = কাজের % (১০০-র মধ্যে); হাজিরার নম্বর আলাদা (২০-র মধ্যে) — দুটো মেশানো হয় না
-      if (mode === "month") { const m = monthSum(p.id); return m ? { p, w: m.w, ap: m.a, t: m.t, max: m.max, wmax: m.days * 100, amax: m.days * 20 } : { p, w: null, ap: null, t: -1 }; }
-      const w = rd === today ? todayPctFor(p.id) : dayWorkPts(p.id, rd), ap = dayAttPts(p.id, rd);   // হাজিরা ২০-র মধ্যে
-      return { p, w, ap, t: w == null && ap == null ? -1 : (w ?? 0) + (ap ?? 0), max: 120, wmax: 100, amax: 20 };   // মোট = কাজ (১০০) + হাজিরা (২০) = ১২০-র মধ্যে
+      if (mode === "month") { const m = monthSum(p.id); return m ? { p, w: m.w, ap: m.a, t: m.t, max: m.max, wmax: m.days * WMAX, amax: m.days * AMAX } : { p, w: null, ap: null, t: -1 }; }
+      const w = rd === today ? wpts(todayPctFor(p.id)) : dayWorkPts(p.id, rd), ap = dayAttPts(p.id, rd);   // কাজ ৬০-এর, হাজিরা ৪০-এর মধ্যে
+      return { p, w, ap, t: w == null && ap == null ? -1 : (w ?? 0) + (ap ?? 0), max: DMAX, wmax: WMAX, amax: AMAX };   // মোট = কাজ (৬০) + হাজিরা (৪০) = ১০০
     }).sort((x, y) => adm ? y.t - x.t : nm(x.p).localeCompare(nm(y.p)));   // কর্মচারীরা সবার নম্বর দেখে, কিন্তু কে ১ম-২য় সেটা না
     const bar = (v, c) => v == null ? `<span class="mute">—</span>` : `<span class="mb"><i style="width:${v}%;${c ? "background:" + c : ""}"></i></span>${v}%`;
     const head = `<div class="row" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">${adm ? "🏆 নম্বরের হিসাব" : "📊 সবার নম্বর"}</h2>
       <div class="seg wkseg"><button data-rm="day" class="${mode === "day" ? "on" : ""}">${adm ? "দৈনিক" : "আজ"}</button><button data-rm="month" class="${mode === "month" ? "on" : ""}">${adm ? "মাসিক" : "এই মাস"}</button>${adm ? `<button data-rm="grid" class="${mode === "grid" ? "on" : ""}">📅 দিনে দিনে</button>` : ""}</div>
       <span class="sp"></span>${adm && mode === "day" ? `<input type="date" id="wkrd" value="${rd}" max="${today}" style="width:auto">` : ""}${adm && mode !== "day" ? `<input type="month" id="wkm" value="${S.wkMonth}" max="${today.slice(0, 7)}" style="width:auto">` : ""}</div>`;
-    if (mode === "grid") {   // পুরো মাস: প্রতিজনের প্রতিদিনের মোট (১২০-এর মধ্যে), শেষে মাসের মোট
+    if (mode === "grid") {   // পুরো মাস: প্রতিজনের প্রতিদিনের মোট (১০০-এর মধ্যে), শেষে মাসের মোট
       const days = []; for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (workDay(d)) days.push(d); }
       const P = people.filter(p => items.some(x => x.user_id === p.id)).map(p => ({ p, m: monthSum(p.id) })).sort((x, y) => (y.m?.t ?? -1) - (x.m?.t ?? -1));
-      const col = (t) => t == null ? "#f8fafc" : t >= 96 ? "#bbf7d0" : t >= 72 ? "#dcfce7" : t >= 48 ? "#fef3c7" : t >= 24 ? "#fed7aa" : "#fecaca";
+      const col = (t) => t == null ? "#f8fafc" : t >= 80 ? "#bbf7d0" : t >= 60 ? "#dcfce7" : t >= 40 ? "#fef3c7" : t >= 20 ? "#fed7aa" : "#fecaca";
       return `<div class="card wkrankcard">${head}
-      <p class="mute" style="margin:4px 0 8px;font-size:12.5px">প্রতিটা ঘরে সেদিনের মোট (কাজ ১০০ + হাজিরা ২০ = ১২০)। ঘরে মাউস রাখলে ভাগ দেখাবে, চাপলে সেদিনের কাজ খুলবে। সবুজ = ভালো, লাল = কম।</p>
+      <p class="mute" style="margin:4px 0 8px;font-size:12.5px">প্রতিটা ঘরে সেদিনের মোট (কাজ ৬০ + হাজিরা ৪০ = ১০০)। ঘরে মাউস রাখলে ভাগ দেখাবে, চাপলে সেদিনের কাজ খুলবে। সবুজ = ভালো, লাল = কম।</p>
       ${days.length ? `<div class="tw"><table class="wkgrid2"><thead><tr><th style="text-align:left">নাম</th>${days.map(d => `<th title="${d}">${BN(+d.slice(8))}<br><small>${new Date(d + "T12:00:00").toLocaleDateString("bn-BD", { weekday: "narrow" })}</small></th>`).join("")}<th>মোট</th><th>%</th></tr></thead><tbody>
       ${P.map(({ p, m }) => `<tr><td style="text-align:left;white-space:nowrap"><b>${esc(nm(p))}</b></td>${days.map(d => { const w = dayWorkPts(p.id, d), a = dayAttPts(p.id, d), t = w == null && a == null ? null : (w ?? 0) + (a ?? 0);
-          return `<td data-cell="${p.id}|${d}" style="background:${col(t)}" title="${esc(nm(p))} · ${d}\nকাজ ${w ?? "—"}/১০০ · হাজিরা ${a ?? "—"}/২০">${t == null ? "—" : BN(t)}</td>`; }).join("")}
+          return `<td data-cell="${p.id}|${d}" style="background:${col(t)}" title="${esc(nm(p))} · ${d}\nকাজ ${w ?? "—"}/৬০ · হাজিরা ${a ?? "—"}/৪০">${t == null ? "—" : BN(t)}</td>`; }).join("")}
         <td><b>${m ? BN(m.t) : "—"}</b><span class="mute" style="font-size:11px">${m ? "/" + BN(m.max) : ""}</span></td><td><b>${m && m.max ? BN(Math.round(m.t / m.max * 100)) + "%" : "—"}</b></td></tr>`).join("")}
       </tbody></table></div>` : `<p class="mute">এই মাসে এখনো কোনো কাজের দিন যায়নি।</p>`}</div>`;
     }
     return `<div class="card wkrankcard">${head}
-    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">${mode === "day" ? `${rd !== today ? "📅 " + rdLabel + " হিসাব। " : ""}মোট (১২০) = কাজের নম্বর (১০০-র মধ্যে, যত % কাজ তত নম্বর) + হাজিরার নম্বর (২০-র মধ্যে)।${rd === today ? " সারাদিন কাজ জমা দিলে বাড়বে।" : ""}` : "মাসের মোট = প্রতিদিনের মোট নম্বর যোগ করে (প্রতিদিন কাজ ১০০ + হাজিরা ২০ = ১২০)।"}${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
+    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">${mode === "day" ? `${rd !== today ? "📅 " + rdLabel + " হিসাব। " : ""}মোট (১০০) = কাজের নম্বর (৬০-এর মধ্যে, যত % কাজ তার ৬০ ভাগ) + হাজিরার নম্বর (৪০-এর মধ্যে)।${rd === today ? " সারাদিন কাজ জমা দিলে বাড়বে।" : ""}` : "মাসের মোট = প্রতিদিনের মোট নম্বর যোগ করে (প্রতিদিন কাজ ৬০ + হাজিরা ৪০ = ১০০)।"}${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
     <div class="tw"><table class="wkrank"><tbody>
     ${rows.map((r, i) => `<tr ${adm ? `data-pick="${r.p.id}"` : ""} class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${adm && r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
         <td><span class="av">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(r.p))}</b></td>
         ${!adm ? `<td></td>` : `<td><span class="mute" style="font-size:12px">${mode === "day" ? rdLabel + " কাজ" : "মাসের কাজ"}</span><br>${r.w != null ? bar(Math.round(r.w / (r.wmax || 100) * 100), mode === "day" ? "#f59e0b" : "") : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
         <td><span class="mute" style="font-size:12px">${mode === "day" ? rdLabel + " হাজিরা" : "মাসের হাজিরা"}</span><br>${r.ap == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.ap}</b><span class="mute">/${r.amax}</span>`}</td>
         <td><span class="mute" style="font-size:12px">কাজের নম্বর</span><br>${r.w == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.w}</b><span class="mute">/${r.wmax}</span>`}</td>`}
-        <td style="text-align:right"><span class="mute" style="font-size:11px">মোট</span><br><span class="tot">${r.t >= 0 ? r.t : "—"}</span><span class="mute">/${r.max || 120}</span></td></tr>`).join("")}
+        <td style="text-align:right"><span class="mute" style="font-size:11px">মোট</span><br><span class="tot">${r.t >= 0 ? r.t : "—"}</span><span class="mute">/${r.max || DMAX}</span></td></tr>`).join("")}
     </tbody></table></div></div>`;
   })() : ""}
   <div class="wkhero">
     <div style="position:relative;z-index:1;flex:1;min-width:220px">
       <h2>${adm ? esc(nm(whoP)) + "-এর কাজ" : "আজকের কাজ"}</h2>
       <div class="sub">${dLabel}${adm ? "" : " · " + esc(nm(S.me))}</div>
-      <div class="chips"><span class="chip">🏆 ${(() => { const w = todayPctFor(who), a = (() => { const e = attEval(att.find(x => x.user_id === who && x.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === who)), today, H, attLv.find(x => x.user_id === who && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * 20) : e.st === "absent" ? 0 : null; })(); return w == null && a == null ? "আজ —" : `আজ ${BN((w ?? 0) + (a ?? 0))}/১২০`; })()}</span><span class="chip">📅 ${(() => { const m = monthSum(who); return m ? `এই মাসে ${BN(m.t)}/${BN(m.max)}` : "এই মাসে —"; })()}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
+      <div class="chips"><span class="chip">🏆 ${(() => { const w = wpts(todayPctFor(who)), a = (() => { const e = attEval(att.find(x => x.user_id === who && x.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === who)), today, H, attLv.find(x => x.user_id === who && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * AMAX) : e.st === "absent" ? 0 : null; })(); return w == null && a == null ? "আজ —" : `আজ ${BN((w ?? 0) + (a ?? 0))}/${BN(DMAX)}`; })()}</span><span class="chip">📅 ${(() => { const m = monthSum(who); return m ? `এই মাসে ${BN(m.t)}/${BN(m.max)}` : "এই মাসে —"; })()}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
       ${adm ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><select id="wkwho" style="width:auto;min-width:160px">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select><input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto"></div>` : `<input type="date" id="wkd" value="${S.wkDay}" style="display:none">`}
     </div>
     <div class="wkring" id="wkring"><div><b id="wkringv">০%</b><small>আজ</small></div></div>
@@ -2082,24 +2086,24 @@ async function viewWork(main) {
       if (k === "pack_set") return "সেদিনের সংখ্যা লেখা হয়নি"; if (isAuto(i)) return "এ মাসে গোনার মতো কিছু আসেনি"; return "গোনা হয়নি"; };
     const R = its.map(i => { const v = prog(i, d); return { i, v, got: v == null ? null : Math.round(i.points * Math.min(1, v) * 10) / 10 }; });
     const C = R.filter(r => r.v != null), tot = C.reduce((a, r) => a + r.i.points, 0), got = C.reduce((a, r) => a + r.got, 0);
-    const wp = tot ? Math.round(got / tot * 100) : null;
+    const wpc = tot ? Math.round(got / tot * 100) : null, wp = wpts(wpc);
     const e = attEval(att.find(x => x.user_id === who && x.day === d), attCfgFor(cfg, attPers.find(x => x.user_id === who)), d, H, attLv.find(x => x.user_id === who && x.day === d));
     const ap = dayAttPts(who, d);
     const dl = new Date(d + "T12:00:00").toLocaleDateString("bn-BD", { weekday: "long", day: "numeric", month: "long" });
-    return `<details class="card wkbrk"><summary><b>🧾 ${esc(nm(whoP))} — ${dl}-এর নম্বর কোথায় কত</b><span class="mute" style="margin-left:auto;font-size:13px">মোট ${wp == null && ap == null ? "—" : BN((wp ?? 0) + (ap ?? 0)) + "/১২০"} · খুলুন ▾</span></summary>
+    return `<details class="card wkbrk"><summary><b>🧾 ${esc(nm(whoP))} — ${dl}-এর নম্বর কোথায় কত</b><span class="mute" style="margin-left:auto;font-size:13px">মোট ${wp == null && ap == null ? "—" : BN((wp ?? 0) + (ap ?? 0)) + "/১০০"} · খুলুন ▾</span></summary>
       <table class="wkbt"><thead><tr><th>কাজের ঘর</th><th>কী হয়েছে</th><th class="n">পেয়েছে</th></tr></thead><tbody>
       ${R.map(({ i, v, got }) => `<tr class="${v == null ? "skip" : ""}"><td>${esc(i.title)}</td><td>${v == null ? `<span class="mute">${why(i)}</span>` : v === 0 && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(who, d) ? "সেদিন নিজে কোনো কাজ জমা দেয়নি" : BN(Math.round(Math.min(1, v) * 100)) + "% হয়েছে" + (i.pool_key && poolProg(i, d).extra > 0 ? ` <span style="color:#047857">(অন্য ঘরের বাড়তি ${BN(poolProg(i, d).extra)}টা যোগ হয়েছে)</span>` : "")}</td><td class="n">${v == null ? "—" : `<b>${BN(got)}</b> / ${BN(i.points)}`}</td></tr>`).join("")}
-      <tr class="sum"><td colspan="2">কাজ: যে ঘরগুলো গোনা হয়েছে তার মোট ${BN(tot)}-এর মধ্যে ${BN(Math.round(got * 10) / 10)} পেয়েছে</td><td class="n"><b>${wp == null ? "—" : BN(wp)}</b> / ১০০</td></tr>
-      <tr class="sum"><td>হাজিরা</td><td>${e.st === "absent" ? "আসেনি" : e.st === "holiday" || e.st === "off" ? "ছুটির দিন" : e.st === "leave" ? "ছুটি নিয়েছে" : esc(e.txt || (e.st === "ok" ? "সময়মতো" : "—"))}</td><td class="n"><b>${ap == null ? "—" : BN(ap)}</b> / ২০</td></tr>
-      <tr class="sum tot"><td colspan="2">সেদিনের মোট</td><td class="n"><b>${wp == null && ap == null ? "—" : BN((wp ?? 0) + (ap ?? 0))}</b> / ১২০</td></tr>
+      <tr class="sum"><td colspan="2">কাজ: যে ঘরগুলো গোনা হয়েছে তার মোট ${BN(tot)}-এর মধ্যে ${BN(Math.round(got * 10) / 10)} পেয়েছে${wpc == null ? "" : ` = ${BN(wpc)}% কাজ`}</td><td class="n"><b>${wp == null ? "—" : BN(wp)}</b> / ৬০</td></tr>
+      <tr class="sum"><td>হাজিরা</td><td>${e.st === "absent" ? "আসেনি" : e.st === "holiday" || e.st === "off" ? "ছুটির দিন" : e.st === "leave" ? "ছুটি নিয়েছে" : esc(e.txt || (e.st === "ok" ? "সময়মতো" : "—"))}</td><td class="n"><b>${ap == null ? "—" : BN(ap)}</b> / ৪০</td></tr>
+      <tr class="sum tot"><td colspan="2">সেদিনের মোট</td><td class="n"><b>${wp == null && ap == null ? "—" : BN((wp ?? 0) + (ap ?? 0))}</b> / ১০০</td></tr>
       </tbody></table><p class="mute" style="font-size:12px;margin:6px 0 0">উপরে তারিখ বদলালে সেই দিনের হিসাব দেখাবে। "—" মানে ঘরটা সেদিন গোনা হয়নি (নম্বর কাটেওনি, যোগও হয়নি)।</p></details>`;
   })() : ""}
   <div class="wkgrid" id="wklist">${myItems.length ? "" : `<div class="card empty" style="grid-column:1/-1"><div class="ei">🗒️</div>${adm ? (sadm ? "এখনো কোনো কাজের ঘর নেই — নিচে \"কাজের ঘর সাজান\" থেকে যোগ করুন।" : "এর এখনো কোনো কাজের ঘর নেই।") : "অ্যাডমিন এখনো আপনার কাজের ঘর বসাননি।"}</div>`}</div>
   ${sadm ? `<details class="card wked" id="wked" style="margin-top:16px" ${S.wkEditOpen || !myItems.length ? "open" : ""}>
-    <summary><span style="font-size:17px;font-weight:700">⚙️ কাজের ঘর সাজান — ${esc(nm(whoP))}</span><span class="mute" style="font-size:13px;margin-left:10px">${myItems.length ? `${myItems.filter(i => i.active).length}টা ঘর · নম্বর ${BN(myItems.filter(i => i.active && i.points > 0 && !(["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0))).reduce((a, i) => a + i.points, 0))}/১০০ · দিনে কাজ ১০০ + হাজিরা ২০ = মোট ১২০` : "কোনো ঘর নেই"}</span><span class="wkedbtn"></span></summary>
+    <summary><span style="font-size:17px;font-weight:700">⚙️ কাজের ঘর সাজান — ${esc(nm(whoP))}</span><span class="mute" style="font-size:13px;margin-left:10px">${myItems.length ? `${myItems.filter(i => i.active).length}টা ঘর · নম্বর ${BN(myItems.filter(i => i.active && i.points > 0 && !(["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0))).reduce((a, i) => a + i.points, 0))}/১০০ · দিনে কাজ ৬০ + হাজিরা ৪০ = মোট ১০০` : "কোনো ঘর নেই"}</span><span class="wkedbtn"></span></summary>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><span class="sp"></span>
       <button class="btn ghost sm" data-tpl="social">+ সোশ্যাল মিডিয়ার ঘর</button><button class="btn ghost sm" data-tpl="orders">+ অর্ডারের ঘর</button><button class="btn ghost sm" id="wkauto" title="নম্বর নিজে থেকে ভাগ করে দেয়">⚖️ নম্বর অটো ভাগ</button><button class="btn sm" id="wkadd">+ নতুন ঘর</button></div>
-    <p class="mute" style="font-size:12.5px;margin:6px 0 10px">ঘরের নম্বর মানে কোন কাজের গুরুত্ব কত — সব চালু ঘরের নম্বর মিলিয়ে ১০০ করুন (নিচে যোগফল দেখাবে)। হাজিরার ২০ আলাদা। টার্গেট আর নম্বর বদলে "সেভ" চাপুন। প্ল্যাটফর্ম দিলে শুধু সেই সাইটের লিংক নেবে। "সপ্তাহে" = শনি–বৃহস্পতি মিলিয়ে টার্গেট। নম্বর ০ = শুধু হিসাব।</p>
+    <p class="mute" style="font-size:12.5px;margin:6px 0 10px">ঘরের নম্বর মানে কোন কাজের গুরুত্ব কত — সব চালু ঘরের নম্বর মিলিয়ে ১০০ করুন (নিচে যোগফল দেখাবে) — এই ১০০ হলো কাজের %, দিনের নম্বরে কাজের ভাগ ৬০; হাজিরার ৪০ আলাদা। টার্গেট আর নম্বর বদলে "সেভ" চাপুন। প্ল্যাটফর্ম দিলে শুধু সেই সাইটের লিংক নেবে। "সপ্তাহে" = শনি–বৃহস্পতি মিলিয়ে টার্গেট। নম্বর ০ = শুধু হিসাব।</p>
     <div id="wkitems">
       ${(() => {
         const row = (i) => { const [ic, bg] = KIND_ICON[i.kind] || ["•", "#eef2f7"], pi = iconOf(i);
