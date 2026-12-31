@@ -1837,12 +1837,12 @@ async function viewWork(main) {
   const rateVal = (i, d) => i.period === "day" ? doneOn(i, d) : doneWeek(i, d);   // তারা: দিনের হলে সেদিনের, নাহলে সপ্তাহের
   const BONUS = ["rating", "pack_err", "auto_rcv", "auto_web", "auto_ret"];
   const didWork = (uid, d) => items.some(i => i.user_id === uid && i.active && !BONUS.includes(i.kind) && (i.kind === "pack" ? (pDay(uid, d)?.packed || 0) > 0 : i.kind === "pack_set" ? pDay(uid, d).orders != null : doneOn(i, d) > 0));
-  const prog = (i, d) => { const v = prog0(i, d); return v != null && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(i.user_id, d) ? 0 : v; };
+  const prog = (i, d) => { const v = prog0(i, d); return v != null && BONUS.includes(i.kind) && !didWork(i.user_id, d) ? 0 : v; };
   const prog0 = (i, d) => i.kind === "acheck" ? (ents.some(e => e.item_id === i.id && e.day === d) ? (doneOn(i, d) ? 1 : 0) : (d === today ? null : 0)) : i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? (pDay(i.user_id, d).orders != null ? 1 : d === today ? null : 0) : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (rateVal(i, d) ? rateVal(i, d) / 5 : null) : ["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0) ? null   // টার্গেট নেই = শুধু হিসাব, নম্বরে ধরা হবে না
     : i.period === "week" ? weekProg(i, d) : doneOn(i, d) / (tgtOn(i, d) || 1);
-  // সপ্তাহের কাজ: ওই দিন পর্যন্ত এই সপ্তাহে যা হয়েছে ÷ ওই দিন পর্যন্ত যত কাজের দিন গেছে সেই ভাগের টার্গেট
-  function weekProg(i, d) { const w = wkWeekStart(d), wd = [0, 1, 2, 3, 4, 5, 6].map(k => wkAddDays(w, k)).filter(workDay), upto = wd.filter(x => x <= d);
-    if (!upto.length) return null; const got = upto.reduce((a, x) => a + doneOn(i, x), 0); return got / ((num(i.target) || 1) * upto.length / wd.length); }
+  // সপ্তাহের কাজ (যেমন লাইভ সপ্তাহে ২টা): রোজ গোনা হয় না — সপ্তাহের শেষ কাজের দিনে একবার, পুরো সপ্তাহে যা হয়েছে ÷ টার্গেট
+  function weekProg(i, d) { const w = wkWeekStart(d), wd = [0, 1, 2, 3, 4, 5, 6].map(k => wkAddDays(w, k)).filter(workDay);
+    if (!wd.length || d !== wd[wd.length - 1]) return null; return wd.reduce((a, x) => a + doneOn(i, x), 0) / (num(i.target) || 1); }
   const KIND_ICON = { acheck: ["✅", "#dcfce7"], pack: ["📦", "#dcfce7"], pack_err: ["⚠️", "#fee2e2"], pack_set: ["📋", "#ffedd5"], auto_rcv: ["📦", "#ffedd5"], auto_web: ["🌐", "#e0e7ff"], auto_ret: ["↩️", "#e0f2fe"], rating: ["⭐", "#fef9c3"], links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
   const iconOf = (it) => it.kind === "links" && (it.platforms || [])[0] ? { fb: ["f", "#1877f2"], ig: ["◎", "#d62976"], yt: ["▶", "#ff0000"], tt: ["♪", "#111"] }[it.platforms[0]] : null;
   // মাসের হিসাব = প্রতিদিনের মোট নম্বর যোগ করে (কাজ ১০০ + হাজিরা ২০ = দিনে ১২০)
