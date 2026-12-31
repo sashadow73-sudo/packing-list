@@ -1839,7 +1839,15 @@ async function viewWork(main) {
   const didWork = (uid, d) => items.some(i => i.user_id === uid && i.active && !BONUS.includes(i.kind) && (i.kind === "pack" ? (pDay(uid, d)?.packed || 0) > 0 : i.kind === "pack_set" ? pDay(uid, d).orders != null : doneOn(i, d) > 0));
   const prog = (i, d) => { const v = prog0(i, d); return v != null && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(i.user_id, d) ? 0 : v; };
   const prog0 = (i, d) => i.kind === "acheck" ? (ents.some(e => e.item_id === i.id && e.day === d) ? (doneOn(i, d) ? 1 : 0) : (d === today ? null : 0)) : i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? (pDay(i.user_id, d).orders != null ? 1 : d === today ? null : 0) : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (rateVal(i, d) ? rateVal(i, d) / 5 : null) : ["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0) ? null   // টার্গেট নেই = শুধু হিসাব, নম্বরে ধরা হবে না
+    : i.pool_key && i.period === "day" ? poolProg(i, d).p
     : i.period === "week" ? weekProg(i, d) : doneOn(i, d) / (tgtOn(i, d) || 1);
+  // একই "দলের" ঘর (যেমন দিনের আর রাতের অর্ডার, একই মানুষের): একটায় টার্গেটের বেশি হলে বাড়তিটা অন্যটার ঘাটতিতে যোগ হয়
+  function poolProg(i, d) {
+    const G = itemsOn(i.user_id, d).filter(x => x.active && x.pool_key === i.pool_key && x.period === "day").sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    const t = (x) => num(x.target) || 1; let sur = G.reduce((a, x) => a + Math.max(0, doneOn(x, d) - t(x)), 0), got = 0;
+    for (const x of G) { const dn = doneOn(x, d), give = Math.min(Math.max(0, t(x) - dn), sur); sur -= give; if (x.id === i.id) { got = give; return { p: (dn + give) / t(x), extra: give }; } }
+    return { p: doneOn(i, d) / t(i), extra: got };
+  }
   // সপ্তাহের কাজ (যেমন লাইভ সপ্তাহে ২টা): সপ্তাহ শেষ (শেষ কাজের দিন) হলে পুরো সপ্তাহের ফল (যা হয়েছে ÷ টার্গেট) সেই সপ্তাহের
   // প্রতিটা কাজের দিনে বসে — কিন্তু যেদিন নিজে কোনো কাজ জমা দেয়নি সেদিন ০ (prog-এ); সপ্তাহ শেষ না হলে গোনা হয় না
   function weekProg(i, d) { const w = wkWeekStart(d), wd = [0, 1, 2, 3, 4, 5, 6].map(k => wkAddDays(w, k)).filter(workDay);
@@ -2080,7 +2088,7 @@ async function viewWork(main) {
     const dl = new Date(d + "T12:00:00").toLocaleDateString("bn-BD", { weekday: "long", day: "numeric", month: "long" });
     return `<details class="card wkbrk"><summary><b>🧾 ${esc(nm(whoP))} — ${dl}-এর নম্বর কোথায় কত</b><span class="mute" style="margin-left:auto;font-size:13px">মোট ${wp == null && ap == null ? "—" : BN((wp ?? 0) + (ap ?? 0)) + "/১২০"} · খুলুন ▾</span></summary>
       <table class="wkbt"><thead><tr><th>কাজের ঘর</th><th>কী হয়েছে</th><th class="n">পেয়েছে</th></tr></thead><tbody>
-      ${R.map(({ i, v, got }) => `<tr class="${v == null ? "skip" : ""}"><td>${esc(i.title)}</td><td>${v == null ? `<span class="mute">${why(i)}</span>` : v === 0 && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(who, d) ? "সেদিন নিজে কোনো কাজ জমা দেয়নি" : BN(Math.round(Math.min(1, v) * 100)) + "% হয়েছে"}</td><td class="n">${v == null ? "—" : `<b>${BN(got)}</b> / ${BN(i.points)}`}</td></tr>`).join("")}
+      ${R.map(({ i, v, got }) => `<tr class="${v == null ? "skip" : ""}"><td>${esc(i.title)}</td><td>${v == null ? `<span class="mute">${why(i)}</span>` : v === 0 && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(who, d) ? "সেদিন নিজে কোনো কাজ জমা দেয়নি" : BN(Math.round(Math.min(1, v) * 100)) + "% হয়েছে" + (i.pool_key && poolProg(i, d).extra > 0 ? ` <span style="color:#047857">(অন্য ঘরের বাড়তি ${BN(poolProg(i, d).extra)}টা যোগ হয়েছে)</span>` : "")}</td><td class="n">${v == null ? "—" : `<b>${BN(got)}</b> / ${BN(i.points)}`}</td></tr>`).join("")}
       <tr class="sum"><td colspan="2">কাজ: যে ঘরগুলো গোনা হয়েছে তার মোট ${BN(tot)}-এর মধ্যে ${BN(Math.round(got * 10) / 10)} পেয়েছে</td><td class="n"><b>${wp == null ? "—" : BN(wp)}</b> / ১০০</td></tr>
       <tr class="sum"><td>হাজিরা</td><td>${e.st === "absent" ? "আসেনি" : e.st === "holiday" || e.st === "off" ? "ছুটির দিন" : e.st === "leave" ? "ছুটি নিয়েছে" : esc(e.txt || (e.st === "ok" ? "সময়মতো" : "—"))}</td><td class="n"><b>${ap == null ? "—" : BN(ap)}</b> / ২০</td></tr>
       <tr class="sum tot"><td colspan="2">সেদিনের মোট</td><td class="n"><b>${wp == null && ap == null ? "—" : BN((wp ?? 0) + (ap ?? 0))}</b> / ১২০</td></tr>
@@ -2158,9 +2166,10 @@ async function viewWork(main) {
       el.querySelector("[data-ok]").style.display = it.kind === "rating" && d >= 4 ? "" : "none";
       return;
     }
-    const d = it.period === "week" ? doneWeek(it, S.wkDay) : doneOn(it, S.wkDay), tg = tgtOn(it, S.wkDay) || 1, pct = Math.min(100, Math.round(d / tg * 100));
+    const pe = it.pool_key && it.period === "day" ? poolProg(it, S.wkDay).extra : 0;   // অন্য ঘরের (দিন/রাত) বাড়তি থেকে যোগ
+    const d = (it.period === "week" ? doneWeek(it, S.wkDay) : doneOn(it, S.wkDay)) + pe, tg = tgtOn(it, S.wkDay) || 1, pct = Math.min(100, Math.round(d / tg * 100));
     const money = it.kind === "team" || (it.kind === "count" && tg >= 1000);
-    el.querySelector("[data-num]").innerHTML = `<b>${money ? tkf(d) : BN(d)}</b><span>/ ${money ? tkf(tg) : BN(tg)}<small>টার্গেট</small></span>`;
+    el.querySelector("[data-num]").innerHTML = `<b>${money ? tkf(d) : BN(d)}</b><span>/ ${money ? tkf(tg) : BN(tg)}<small>টার্গেট${pe ? ` · <span style="color:#047857">অন্য ঘরের বাড়তি +${BN(pe)}</span>` : ""}</small></span>`;
     const bar = el.querySelector(".bar"); bar.className = "bar " + (pct >= 100 ? "full" : pct >= 50 ? "mid" : ""); bar.firstElementChild.style.width = pct + "%";
     el.classList.toggle("done", pct >= 100 && it.points > 0);
     el.querySelector("[data-ok]").style.display = pct >= 100 && it.points > 0 ? "" : "none";
