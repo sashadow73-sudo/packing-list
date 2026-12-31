@@ -920,11 +920,12 @@ function showSetup() {
 }
 
 // ---------- shell ----------
-const TITLES = { attendance: "হাজিরা", work: "দৈনিক কাজ", lots: "ড্যাশবোর্ড", lot: "লট বিস্তারিত", new: "প্যাকিং লিস্ট যোগ করুন", edit: "লট এডিট", receive: "মাল মেলান", staff: "এমপ্লয়ি", settings: "সেটিংস", report: "রিপোর্ট", suppliers: "সাপ্লায়ার", activity: "অ্যাক্টিভিটি", stickers: "স্টিকার প্রিন্ট", feedback: "ক্রেতার মতামত", cargo: "কার্গো বিলের খাতা", cargobill: "কার্গো বিল" };
+const TITLES = { attendance: "হাজিরা", work: "দৈনিক কাজ", scores: "নম্বরের হিসাব", lots: "ড্যাশবোর্ড", lot: "লট বিস্তারিত", new: "প্যাকিং লিস্ট যোগ করুন", edit: "লট এডিট", receive: "মাল মেলান", staff: "এমপ্লয়ি", settings: "সেটিংস", report: "রিপোর্ট", suppliers: "সাপ্লায়ার", activity: "অ্যাক্টিভিটি", stickers: "স্টিকার প্রিন্ট", feedback: "ক্রেতার মতামত", cargo: "কার্গো বিলের খাতা", cargobill: "কার্গো বিল" };
 function render() {
   S.tab = staffTab(S.tab);
   const tabs = fullNav() ? [["lots", "📊", "ড্যাশবোর্ড"], ["attendance", "🕘", "হাজিরা"], ["work", "📝", "দৈনিক কাজ"], ["exchange", "🔄", "এক্সচেঞ্জ / রিটার্ন"], ["stickers", "🏷️", "স্টিকার প্রিন্ট"]]
     : [["attendance", "🕘", "হাজিরা"], ["work", "📝", "দৈনিক কাজ"], ["stickers", "🏷️", "স্টিকার প্রিন্ট"]];
+  if (isAdmin()) { const wi = tabs.findIndex(t => t[0] === "work"); tabs.splice(wi + 1, 0, ["scores", "🏆", "নম্বরের হিসাব"]); }
   if (isAdmin()) tabs.push(["new", "➕", "প্যাকিং লিস্ট যোগ করুন"], ["feedback", "💬", "ক্রেতার মতামত"], ["cargo", "🚢", "কার্গো বিল"], ["report", "📈", "রিপোর্ট"], ["suppliers", "🏭", "সাপ্লায়ার"], ["activity", "🕘", "অ্যাক্টিভিটি"]);
   if (cargoRO()) tabs.push(["cargo", "🚢", "কার্গো বিল"]);
   if (isSuper()) tabs.push(["staff", "👥", "এমপ্লয়ি"], ["settings", "⚙️", "সেটিংস"]);
@@ -958,7 +959,7 @@ function render() {
   document.getElementById("scrim").onclick = () => shell.classList.remove("open");
   $app.querySelectorAll(".side .nav button").forEach(b => b.onclick = () => go(b.dataset.t));
   const main = document.getElementById("main");
-  const views = { attendance: viewAttendance, work: viewWork, lots: viewLots, exchange: viewExchange, stickers: viewStickers, lot: viewLot, receive: viewReceive, new: viewEditor, edit: viewEditor, ...(canCargo() ? { cargo: viewCargo, cargobill: viewCargoBill } : {}), ...(isAdmin() ? { feedback: viewFeedback, report: viewReport, suppliers: viewSuppliers, activity: viewActivity } : {}), ...(isSuper() ? { staff: viewStaff, settings: viewSettings } : {}) };
+  const views = { attendance: viewAttendance, work: viewWork, scores: (m) => { if (!["day", "month", "grid"].includes(S.wkRankMode)) S.wkRankMode = "grid"; return viewWork(m); }, lots: viewLots, exchange: viewExchange, stickers: viewStickers, lot: viewLot, receive: viewReceive, new: viewEditor, edit: viewEditor, ...(canCargo() ? { cargo: viewCargo, cargobill: viewCargoBill } : {}), ...(isAdmin() ? { feedback: viewFeedback, report: viewReport, suppliers: viewSuppliers, activity: viewActivity } : {}), ...(isSuper() ? { staff: viewStaff, settings: viewSettings } : {}) };
   (views[S.tab] || viewLots)(main).then(() => { if (cargoRO() && (S.tab === "cargo" || S.tab === "cargobill")) cargoLockRO(main); }).catch(e => main.innerHTML = `<div class="err">${esc(e.message)}</div>`);
   $app.querySelectorAll('.side .nav button[data-t="feedback"]').forEach(b => b.dataset.tab = "feedback");
   fbBadge();
@@ -1942,6 +1943,9 @@ async function viewWork(main) {
     .wkteam .num b{color:#c2410c}
     .wkteam .info{font-size:12.5px;color:#9a3412;line-height:1.6}
     .wkrank{width:100%;border-collapse:separate;border-spacing:0 6px}
+    .wkgrid2{border-collapse:separate;border-spacing:3px;font-size:13px} .wkgrid2 th{font-size:12px;color:#64748b;font-weight:600;padding:2px 4px;text-align:center;line-height:1.1} .wkgrid2 th small{font-size:10px;opacity:.8}
+    .wkgrid2 td{text-align:center;padding:7px 6px;border-radius:8px;min-width:34px;background:#f8fafc;font-weight:600} .wkgrid2 td[data-cell]{cursor:pointer} .wkgrid2 td[data-cell]:hover{outline:2px solid #0f766e}
+    .only-rank>*:not(.wkrankcard):not(style){display:none!important}
     .wkrank td{padding:10px 12px;background:#f8fafc} .wkrank td:first-child{border-radius:12px 0 0 12px} .wkrank td:last-child{border-radius:0 12px 12px 0}
     .wkrank tr{cursor:pointer} .wkrank tr.sel td{background:#ecfdf5}
     .wkrank .av{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;background:#0f766e;color:#fff;font-weight:700;margin-right:10px;vertical-align:middle}
@@ -1997,25 +2001,39 @@ async function viewWork(main) {
   })()}
   ${people.length > 1 ? (() => {
     // র‍্যাংকিং দুই ভাগে: "আজ" (আজকের কাজ + আজকের হাজিরা) আর "মাস" (পুরো মাসের হিসাব) — আলাদা আলাদা
-    const mode = S.wkRankMode || "day";
+    const mode = !adm && S.wkRankMode === "grid" ? "day" : (S.wkRankMode || "day");
+    const rd = adm && S.wkRankDay && S.wkRankDay.slice(0, 7) === S.wkMonth && S.wkRankDay <= today ? S.wkRankDay : (S.wkMonth === today.slice(0, 7) ? today : mTo);   // দৈনিক: কোন দিনের
+    const rdLabel = rd === today ? "আজকের" : new Date(rd + "T12:00:00").toLocaleDateString("bn-BD", { day: "numeric", month: "short" }) + "-এর";
     const attToday = (uid) => { const e = attEval(att.find(a => a.user_id === uid && a.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), today, H, attLv.find(x => x.user_id === uid && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * 100) : e.st === "absent" ? 0 : null; };
     const rows = people.filter(p => adm || items.some(x => x.user_id === p.id && x.active)).map(p => {
       // কাজের নম্বর = কাজের % (১০০-র মধ্যে); হাজিরার নম্বর আলাদা (২০-র মধ্যে) — দুটো মেশানো হয় না
       if (mode === "month") { const m = monthSum(p.id); return m ? { p, w: m.w, ap: m.a, t: m.t, max: m.max, wmax: m.days * 100, amax: m.days * 20 } : { p, w: null, ap: null, t: -1 }; }
-      const w = todayPctFor(p.id), a = attToday(p.id);
-      const ap = a == null ? null : Math.round(a / 5);   // হাজিরা ২০-র মধ্যে
+      const w = rd === today ? todayPctFor(p.id) : dayWorkPts(p.id, rd), ap = dayAttPts(p.id, rd);   // হাজিরা ২০-র মধ্যে
       return { p, w, a, ap, t: w == null && ap == null ? -1 : (w ?? 0) + (ap ?? 0), max: 120, wmax: 100, amax: 20 };   // মোট = কাজ (১০০) + হাজিরা (২০) = ১২০-র মধ্যে
     }).sort((x, y) => adm ? y.t - x.t : nm(x.p).localeCompare(nm(y.p)));   // কর্মচারীরা সবার নম্বর দেখে, কিন্তু কে ১ম-২য় সেটা না
     const bar = (v, c) => v == null ? `<span class="mute">—</span>` : `<span class="mb"><i style="width:${v}%;${c ? "background:" + c : ""}"></i></span>${v}%`;
-    return `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">${adm ? "🏆 র‍্যাংকিং" : "📊 সবার নম্বর"}</h2>
-      <div class="seg wkseg"><button data-rm="day" class="${mode === "day" ? "on" : ""}">আজ</button><button data-rm="month" class="${mode === "month" ? "on" : ""}">এই মাস</button></div>
-      <span class="sp"></span>${adm && mode === "month" ? `<input type="month" id="wkm" value="${S.wkMonth}" style="width:auto">` : ""}</div>
-    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">${mode === "day" ? "মোট (১২০) = কাজের নম্বর (১০০-র মধ্যে, যত % কাজ তত নম্বর) + হাজিরার নম্বর (২০-র মধ্যে)। সারাদিন কাজ জমা দিলে বাড়বে।" : "মাসের মোট = প্রতিদিনের মোট নম্বর যোগ করে (প্রতিদিন কাজ ১০০ + হাজিরা ২০ = ১২০)।"}${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
+    const head = `<div class="row" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">${adm ? "🏆 নম্বরের হিসাব" : "📊 সবার নম্বর"}</h2>
+      <div class="seg wkseg"><button data-rm="day" class="${mode === "day" ? "on" : ""}">${adm ? "দৈনিক" : "আজ"}</button><button data-rm="month" class="${mode === "month" ? "on" : ""}">${adm ? "মাসিক" : "এই মাস"}</button>${adm ? `<button data-rm="grid" class="${mode === "grid" ? "on" : ""}">📅 দিনে দিনে</button>` : ""}</div>
+      <span class="sp"></span>${adm && mode === "day" ? `<input type="date" id="wkrd" value="${rd}" max="${today}" style="width:auto">` : ""}${adm && mode !== "day" ? `<input type="month" id="wkm" value="${S.wkMonth}" max="${today.slice(0, 7)}" style="width:auto">` : ""}</div>`;
+    if (mode === "grid") {   // পুরো মাস: প্রতিজনের প্রতিদিনের মোট (১২০-এর মধ্যে), শেষে মাসের মোট
+      const days = []; for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (workDay(d)) days.push(d); }
+      const P = people.filter(p => items.some(x => x.user_id === p.id)).map(p => ({ p, m: monthSum(p.id) })).sort((x, y) => (y.m?.t ?? -1) - (x.m?.t ?? -1));
+      const col = (t) => t == null ? "#f8fafc" : t >= 96 ? "#bbf7d0" : t >= 72 ? "#dcfce7" : t >= 48 ? "#fef3c7" : t >= 24 ? "#fed7aa" : "#fecaca";
+      return `<div class="card wkrankcard">${head}
+      <p class="mute" style="margin:4px 0 8px;font-size:12.5px">প্রতিটা ঘরে সেদিনের মোট (কাজ ১০০ + হাজিরা ২০ = ১২০)। ঘরে মাউস রাখলে ভাগ দেখাবে, চাপলে সেদিনের কাজ খুলবে। সবুজ = ভালো, লাল = কম।</p>
+      ${days.length ? `<div class="tw"><table class="wkgrid2"><thead><tr><th style="text-align:left">নাম</th>${days.map(d => `<th title="${d}">${BN(+d.slice(8))}<br><small>${new Date(d + "T12:00:00").toLocaleDateString("bn-BD", { weekday: "narrow" })}</small></th>`).join("")}<th>মোট</th><th>%</th></tr></thead><tbody>
+      ${P.map(({ p, m }) => `<tr><td style="text-align:left;white-space:nowrap"><b>${esc(nm(p))}</b></td>${days.map(d => { const w = dayWorkPts(p.id, d), a = dayAttPts(p.id, d), t = w == null && a == null ? null : (w ?? 0) + (a ?? 0);
+          return `<td data-cell="${p.id}|${d}" style="background:${col(t)}" title="${esc(nm(p))} · ${d}\nকাজ ${w ?? "—"}/১০০ · হাজিরা ${a ?? "—"}/২০">${t == null ? "—" : BN(t)}</td>`; }).join("")}
+        <td><b>${m ? BN(m.t) : "—"}</b><span class="mute" style="font-size:11px">${m ? "/" + BN(m.max) : ""}</span></td><td><b>${m && m.max ? BN(Math.round(m.t / m.max * 100)) + "%" : "—"}</b></td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="mute">এই মাসে এখনো কোনো কাজের দিন যায়নি।</p>`}</div>`;
+    }
+    return `<div class="card wkrankcard">${head}
+    <p class="mute" style="margin:4px 0 4px;font-size:12.5px">${mode === "day" ? `${rd !== today ? "📅 " + rdLabel + " হিসাব। " : ""}মোট (১২০) = কাজের নম্বর (১০০-র মধ্যে, যত % কাজ তত নম্বর) + হাজিরার নম্বর (২০-র মধ্যে)।${rd === today ? " সারাদিন কাজ জমা দিলে বাড়বে।" : ""}` : "মাসের মোট = প্রতিদিনের মোট নম্বর যোগ করে (প্রতিদিন কাজ ১০০ + হাজিরা ২০ = ১২০)।"}${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
     <div class="tw"><table class="wkrank"><tbody>
     ${rows.map((r, i) => `<tr ${adm ? `data-pick="${r.p.id}"` : ""} class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${adm && r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
         <td><span class="av">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(r.p))}</b></td>
-        ${!adm ? `<td></td>` : `<td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের কাজ" : "মাসের কাজ"}</span><br>${r.w != null ? bar(Math.round(r.w / (r.wmax || 100) * 100), mode === "day" ? "#f59e0b" : "") : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
-        <td><span class="mute" style="font-size:12px">${mode === "day" ? "আজকের হাজিরা" : "মাসের হাজিরা"}</span><br>${r.ap == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.ap}</b><span class="mute">/${r.amax}</span>`}</td>
+        ${!adm ? `<td></td>` : `<td><span class="mute" style="font-size:12px">${mode === "day" ? rdLabel + " কাজ" : "মাসের কাজ"}</span><br>${r.w != null ? bar(Math.round(r.w / (r.wmax || 100) * 100), mode === "day" ? "#f59e0b" : "") : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
+        <td><span class="mute" style="font-size:12px">${mode === "day" ? rdLabel + " হাজিরা" : "মাসের হাজিরা"}</span><br>${r.ap == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.ap}</b><span class="mute">/${r.amax}</span>`}</td>
         <td><span class="mute" style="font-size:12px">কাজের নম্বর</span><br>${r.w == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.w}</b><span class="mute">/${r.wmax}</span>`}</td>`}
         <td style="text-align:right"><span class="mute" style="font-size:11px">মোট</span><br><span class="tot">${r.t >= 0 ? r.t : "—"}</span><span class="mute">/${r.max || 120}</span></td></tr>`).join("")}
     </tbody></table></div></div>`;
@@ -2299,8 +2317,11 @@ async function viewWork(main) {
   main.querySelector("#wkd").onchange = (e) => { S.wkDay = e.target.value > today ? today : (e.target.value || today); viewWork(main); };
   if (!adm) return;
   const wkmEl = main.querySelector("#wkm"); if (wkmEl) wkmEl.onchange = (e) => { S.wkMonth = e.target.value || today.slice(0, 7); viewWork(main); };
+  const wkrdEl = main.querySelector("#wkrd"); if (wkrdEl) wkrdEl.onchange = (e) => { const d = e.target.value || today; S.wkRankDay = d; S.wkMonth = d.slice(0, 7); viewWork(main); };
+  main.querySelectorAll("[data-cell]").forEach(c => c.onclick = () => { const [u, d] = c.dataset.cell.split("|"); S.wkWho = u; S.wkDay = d; S.wkAuto = false; if (S.tab === "scores") go("work"); else viewWork(main).then(() => main.querySelector(".wkhero")?.scrollIntoView({ behavior: "smooth" })); });
+  main.classList.toggle("only-rank", S.tab === "scores");
   main.querySelector("#wkwho").onchange = (e) => { S.wkWho = e.target.value; S.wkAuto = false; viewWork(main); };
-  main.querySelectorAll("[data-pick]").forEach(tr => tr.onclick = () => { S.wkWho = tr.dataset.pick; viewWork(main); });
+  main.querySelectorAll("[data-pick]").forEach(tr => tr.onclick = () => { S.wkWho = tr.dataset.pick; S.wkAuto = false; if ((S.wkRankMode || "day") === "day" && S.wkRankDay) S.wkDay = S.wkRankDay; if (S.tab === "scores") go("work"); else viewWork(main); });
   main.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { S.wkRankMode = b.dataset.rm; viewWork(main); });
   main.querySelectorAll("[data-rbox]").forEach(box => box.querySelectorAll("[data-rs]").forEach(b => b.onclick = async () => {
     const v = +b.dataset.rs, row = { item_id: box.dataset.rbox, user_id: box.dataset.ru, day: today, value: v, updated_at: new Date().toISOString() };
