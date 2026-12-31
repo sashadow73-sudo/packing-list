@@ -2254,16 +2254,16 @@ async function viewWork(main) {
     } else if (it.kind === "links" || it.kind === "ids") {
       const mine = links.filter(l => l.item_id === it.id && l.day === S.wkDay);
       body.innerHTML = `${mine.length ? `<div class="wkchips" style="margin-bottom:10px">${mine.map(l => `<div class="wkchip"><span>${WK_PFI[l.platform] || "🔗"}</span>${it.kind === "ids" ? `<b style="flex:1">${esc(l.url)}</b>` : `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url.replace(/^https?:\/\/(www\.)?/, ""))}</a>`}${canEdit || sadm ? `<button class="x" data-dl="${l.id}" title="${canEdit ? "মুছুন" : "ভুল লিংক — মুছে দিন (নম্বর থেকেও বাদ যাবে)"}">✕</button>` : ""}</div>`).join("")}</div>` : ""}
-        ${canEdit ? `<div class="wkadd"><textarea rows="1" placeholder="${it.kind === "ids" ? "অর্ডার নম্বর দিন" : "লিংক পেস্ট করুন"}"></textarea><button data-addl>যোগ</button></div>` : ""}`;
+        ${canEdit ? `<div class="wkadd"><textarea rows="1" placeholder="${it.kind === "ids" ? (/প্রোডাক্ট|product/i.test(it.title) ? "প্রোডাক্ট আইডি দিন — একসাথে কয়েকটা দেওয়া যায় (স্পেস/কমা দিয়ে)" : "অর্ডার নম্বর দিন") : "লিংক পেস্ট করুন"}"></textarea><button data-addl>যোগ</button></div>` : ""}`;
       const ab = body.querySelector("[data-addl]");
       if (ab) ab.onclick = async () => {
         const ta = body.querySelector("textarea"), raw = ta.value;
         const tokens = it.kind === "ids" ? raw.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean) : (raw.match(/https?:\/\/[^\s<>"']+/g) || []);
-        if (!tokens.length) { notify(it.kind === "ids" ? "অর্ডার নম্বর দিন" : "কোনো লিংক পাওয়া যায়নি — https:// দিয়ে শুরু হওয়া লিংক দিন"); return; }
+        if (!tokens.length) { notify(it.kind === "ids" ? (/প্রোডাক্ট|product/i.test(it.title) ? "প্রোডাক্ট আইডি দিন" : "অর্ডার নম্বর দিন") : "কোনো লিংক পাওয়া যায়নি — https:// দিয়ে শুরু হওয়া লিংক দিন"); return; }
         ab.disabled = true; const bad = []; let ok = 0;
         for (const t of tokens) {
           let norm, pf;
-          if (it.kind === "ids") { norm = "id:" + t.toUpperCase().replace(/^#/, ""); pf = "id"; }
+          if (it.kind === "ids") { norm = (/প্রোডাক্ট|product/i.test(it.title) ? "pid:" : "id:") + t.toUpperCase().replace(/^#/, ""); pf = "id"; }
           else { const n = wkNorm(t); if (!n) { bad.push(t + " — লিংক ঠিক নেই"); continue; } norm = n.norm; pf = n.pf;
             if ((it.platforms || []).length && !it.platforms.includes(pf)) { bad.push(t.slice(0, 60) + ` — এটা ${WK_PF[it.platforms[0]]}-এর লিংক না`); continue; } }
           const { data: dup } = await sb.rpc("pl_work_dupe", { p_norm: norm, p_hash: null });
