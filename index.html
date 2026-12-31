@@ -1798,7 +1798,7 @@ async function viewWork(main) {
         possible += i.points; earned += i.points * Math.min(1, r); });
       weeks.add(wkWeekStart(d));
     }
-    weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind) && !(["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0))) || i.kind === "rating").forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; const r = doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1);
+    weeks.forEach(w => its.filter(i => (i.period === "week" && !isAuto(i) && !["pack", "pack_err", "pack_set"].includes(i.kind) && !(["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0))) || (i.kind === "rating" && i.period !== "day")).forEach(i => { if (i.kind === "rating" && !doneWeek(i, w)) return; const r = doneWeek(i, w) / (i.kind === "rating" ? 5 : num(i.target) || 1);
       // চলতি সপ্তাহ: পুরো টার্গেট না, এ পর্যন্ত যত কাজের দিন গেছে সেই ভাগের টার্গেট ধরে
       let rr = r;
       if (i.kind !== "rating" && wkAddDays(w, 6) >= today) { const wd = [0, 1, 2, 3, 4, 5, 6].map(k => wkAddDays(w, k)).filter(workDay), done = wd.filter(x => x <= today).length; if (!done) return; rr = doneWeek(i, w) / ((num(i.target) || 1) * done / (wd.length || 1)); }
@@ -1828,10 +1828,11 @@ async function viewWork(main) {
   const grpOf = (i) => WK_G[i.grp] ? i.grp : (["links", "photos"].includes(i.kind) ? "post" : "order");
   const gcls = (i) => "g-" + WK_G[grpOf(i)][1];
   // সেদিন নিজে হাতে কোনো কাজ করেছে কিনা (প্যাক, সংখ্যা, ছবি, লিংক, টিক) — না করলে তারা/ভুল/সপ্তাহের আগের কাজ দিয়ে নম্বর আসবে না
+  const rateVal = (i, d) => i.period === "day" ? doneOn(i, d) : doneWeek(i, d);   // তারা: দিনের হলে সেদিনের, নাহলে সপ্তাহের
   const BONUS = ["rating", "pack_err", "auto_rcv", "auto_web", "auto_ret"];
   const didWork = (uid, d) => items.some(i => i.user_id === uid && i.active && !BONUS.includes(i.kind) && (i.kind === "pack" ? (pDay(uid, d)?.packed || 0) > 0 : i.kind === "pack_set" ? false : doneOn(i, d) > 0));
   const prog = (i, d) => { const v = prog0(i, d); return v != null && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(i.user_id, d) ? 0 : v; };
-  const prog0 = (i, d) => i.kind === "acheck" ? (ents.some(e => e.item_id === i.id && e.day === d) ? (doneOn(i, d) ? 1 : 0) : (d === today ? null : 0)) : i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? null : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (doneWeek(i, d) ? doneWeek(i, d) / 5 : null) : ["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0) ? null   // টার্গেট নেই = শুধু হিসাব, নম্বরে ধরা হবে না
+  const prog0 = (i, d) => i.kind === "acheck" ? (ents.some(e => e.item_id === i.id && e.day === d) ? (doneOn(i, d) ? 1 : 0) : (d === today ? null : 0)) : i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? null : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (rateVal(i, d) ? rateVal(i, d) / 5 : null) : ["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0) ? null   // টার্গেট নেই = শুধু হিসাব, নম্বরে ধরা হবে না
     : i.period === "week" ? weekProg(i, d) : doneOn(i, d) / (tgtOn(i, d) || 1);
   // সপ্তাহের কাজ: ওই দিন পর্যন্ত এই সপ্তাহে যা হয়েছে ÷ ওই দিন পর্যন্ত যত কাজের দিন গেছে সেই ভাগের টার্গেট
   function weekProg(i, d) { const w = wkWeekStart(d), wd = [0, 1, 2, 3, 4, 5, 6].map(k => wkAddDays(w, k)).filter(workDay), upto = wd.filter(x => x <= d);
@@ -1976,10 +1977,16 @@ async function viewWork(main) {
     .wked .wkedbtn:after{content:"✏️ বদলাতে খুলুন"} .wked[open] .wkedbtn:after{content:"▲ বন্ধ করুন"}
     @media (max-width:600px){.wkhero{padding:18px}.wkring{width:80px;height:80px}.wkgrid{grid-template-columns:1fr}}
   </style>
+  ${(() => {   // যাকে তারা দেওয়ার দায়িত্ব দেওয়া (যেমন Lamia/Mim → Mahi): নিজের পাতায় আজকের তারা দেওয়ার বক্স
+    const R = items.filter(i => i.kind === "rating" && i.period === "day" && i.active && (i.raters || []).includes(S.me.id) && i.user_id !== S.me.id);
+    if (!R.length || who !== S.me.id || S.wkDay !== today) return "";
+    return R.map(i => { const p = people.find(x => x.id === i.user_id), v = doneOn(i, today);
+      return `<div class="card" style="background:#fffbeb;border:1px solid #fde68a;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b>⭐ আজ ${esc(nm(p || {}))}-এর কাজ কেমন হলো?</b><div class="wkstars" data-rbox="${i.id}" data-ru="${i.user_id}" style="margin:0">${[1, 2, 3, 4, 5].map(n => `<button data-rs="${n}" class="${n <= v ? "on" : ""}">★</button>`).join("")}</div><span class="mute" style="font-size:12.5px">${v ? "দেওয়া হয়েছে · বদলাতে আবার চাপুন" : "দিনের শেষে কাজ দেখে ১–৫ তারা দিন"}</span></div>`; }).join("");
+  })()}
   ${(() => {   // অ্যাডমিনকে মনে করানো: সপ্তাহের শেষে কার তারা দেওয়া বাকি
     if (!adm) return "";
     const ws = wkWeekStart(today), dow = new Date(today + "T12:00:00").getDay();
-    const need = items.filter(i => i.kind === "rating" && i.active && i.user_id !== S.me.id && (dow === 4 || dow === 5) && !ents.some(e => e.item_id === i.id && e.day >= ws && e.day <= wkAddDays(ws, 6) && num(e.value) > 0));
+    const need = items.filter(i => i.kind === "rating" && i.period !== "day" && i.active && i.user_id !== S.me.id && (dow === 4 || dow === 5) && !ents.some(e => e.item_id === i.id && e.day >= ws && e.day <= wkAddDays(ws, 6) && num(e.value) > 0));
     if (!need.length) return "";
     return `<div class="card" style="background:#fffbeb;border:1px solid #fde68a;padding:12px 16px"><b>⭐ এই সপ্তাহের তারা দেওয়া বাকি:</b> ${need.map(i => { const p = people.find(x => x.id === i.user_id); return `<button class="btn ghost sm" data-rate="${i.user_id}">${esc(nm(p))}</button>`; }).join(" ")} <span class="mute" style="font-size:12.5px">— নাম চাপলে তার পাতা খুলবে, নিচে তারা দিন</span></div>`;
   })()}
@@ -2082,7 +2089,7 @@ async function viewWork(main) {
     }
     const noT = it.kind !== "team" && it.kind !== "rating" && !num(it.target);   // টার্গেট ০ = টার্গেট নেই, শুধু হিসাব
     if (noT || it.kind === "rating") {
-      const d = it.period === "week" || it.kind === "rating" ? doneWeek(it, S.wkDay) : doneOn(it, S.wkDay);
+      const d = it.kind === "rating" ? rateVal(it, S.wkDay) : it.period === "week" ? doneWeek(it, S.wkDay) : doneOn(it, S.wkDay);
       el.querySelector("[data-num]").innerHTML = it.kind === "rating" ? `<b style="color:#ca8a04">${d ? "★".repeat(d) : "—"}</b><span>${d ? BN(d) + " / ৫" : ""}<small>${d ? "তারা" : "এখনো তারা দেওয়া হয়নি"}</small></span>` : `<b>${BN(d)}</b><span><small>${it.period === "week" ? "এই সপ্তাহে · " : "আজ · "}টার্গেট নেই, শুধু হিসাব</small></span>`;
       const bar = el.querySelector(".bar"); if (noT) bar.style.display = "none"; else { bar.className = "bar " + (d >= 4 ? "full" : d >= 3 ? "mid" : ""); bar.firstElementChild.style.width = Math.round(d / 5 * 100) + "%"; }
       el.classList.toggle("done", it.kind === "rating" && d >= 4);
@@ -2160,16 +2167,18 @@ async function viewWork(main) {
       const rule = { auto_rcv: `লট পৌঁছানোর ${BN(due)} দিনের মধ্যে "মাল মেলান" করতে হবে`, auto_web: `মাল মেলানোর ${BN(due)} দিনের মধ্যে লটে "ওয়েবসাইটে তোলা হয়েছে" চাপতে হবে`, auto_ret: `ফেরত মাল পৌঁছানোর ${BN(due)} দিনের মধ্যে এক্সচেঞ্জ পাতায় "ওয়েবসাইটে তোলা" টিক দিতে হবে` }[it.kind];
       body.innerHTML = `<div class="mute" style="font-size:12.5px">🤖 নিজে থেকে গোনা হয় · ${rule}</div>${a.late ? `<div style="font-size:12.5px;color:#b45309;margin-top:4px">⏰ দেরিতে শেষ: ${BN(a.late)}টা</div>` : ""}${a.pending.length ? `<div style="margin-top:6px;font-size:12.5px"><b>বাকি আছে:</b>${a.pending.slice(0, 5).map(u => `<div>⏳ ${esc(u.label)} <span class="mute">· ${BN(dgap(u.s, today))} দিন</span></div>`).join("")}${a.pending.length > 5 ? `<div class="mute">আরও ${BN(a.pending.length - 5)}টা…</div>` : ""}</div>` : ""}`;
     } else if (it.kind === "rating") {
-      const ws = wkWeekStart(S.wkDay), cur = doneWeek(it, S.wkDay), canRate = isAdmin() && who !== S.me.id;
-      body.innerHTML = canRate ? `<div class="wkstars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${n <= cur ? "on" : ""}">★</button>`).join("")}</div><div class="mute" style="font-size:12px;margin-top:4px">এই সপ্তাহের কাজ দেখে তারা দিন</div>`
-        : `<div class="mute" style="font-size:12.5px">সপ্তাহ শেষে অ্যাডমিন কাজ দেখে ১–৫ তারা দেবেন</div>`;
+      const daily = it.period === "day", ws = daily ? S.wkDay : wkWeekStart(S.wkDay), cur = rateVal(it, S.wkDay);
+      const rn = (it.raters || []).map(id => nm(people.find(x => x.id === id) || {})).filter(Boolean).join(", ");
+      const canRate = who !== S.me.id && (isAdmin() || ((it.raters || []).includes(S.me.id) && S.wkDay === today));
+      body.innerHTML = canRate ? `<div class="wkstars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${n <= cur ? "on" : ""}">★</button>`).join("")}</div><div class="mute" style="font-size:12px;margin-top:4px">${daily ? "আজকের কাজ" : "এই সপ্তাহের কাজ"} দেখে তারা দিন</div>`
+        : `<div class="mute" style="font-size:12.5px">${daily ? `প্রতিদিন ${rn ? esc(rn) + " বা " : ""}অ্যাডমিন আজকের কাজ দেখে ১–৫ তারা দেবেন` : "সপ্তাহ শেষে অ্যাডমিন কাজ দেখে ১–৫ তারা দেবেন"}</div>`;
       body.querySelectorAll("[data-star]").forEach(b => b.onclick = async () => {
         const v = +b.dataset.star;
         try {
-          await q(sb.from("pl_work_entries").delete().eq("item_id", it.id).gte("day", ws).lte("day", wkAddDays(ws, 6)).neq("day", ws));
+          if (!daily) await q(sb.from("pl_work_entries").delete().eq("item_id", it.id).gte("day", ws).lte("day", wkAddDays(ws, 6)).neq("day", ws));
           const row = { item_id: it.id, user_id: who, day: ws, value: v, updated_at: new Date().toISOString() };
           await q(sb.from("pl_work_entries").upsert(row));
-          for (let k = ents.length - 1; k >= 0; k--) if (ents[k].item_id === it.id && ents[k].day >= ws && ents[k].day <= wkAddDays(ws, 6)) ents.splice(k, 1);
+          for (let k = ents.length - 1; k >= 0; k--) if (ents[k].item_id === it.id && ents[k].day >= ws && ents[k].day <= (daily ? ws : wkAddDays(ws, 6))) ents.splice(k, 1);
           ents.push(row); body.querySelectorAll("[data-star]").forEach(x => x.classList.toggle("on", +x.dataset.star <= v)); paint(el, it); flash(el);
         } catch (e) { notify(e.message); }
       });
@@ -2288,6 +2297,11 @@ async function viewWork(main) {
   main.querySelector("#wkwho").onchange = (e) => { S.wkWho = e.target.value; S.wkAuto = false; viewWork(main); };
   main.querySelectorAll("[data-pick]").forEach(tr => tr.onclick = () => { S.wkWho = tr.dataset.pick; viewWork(main); });
   main.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { S.wkRankMode = b.dataset.rm; viewWork(main); });
+  main.querySelectorAll("[data-rbox]").forEach(box => box.querySelectorAll("[data-rs]").forEach(b => b.onclick = async () => {
+    const v = +b.dataset.rs, row = { item_id: box.dataset.rbox, user_id: box.dataset.ru, day: today, value: v, updated_at: new Date().toISOString() };
+    try { await q(sb.from("pl_work_entries").upsert(row)); for (let k = ents.length - 1; k >= 0; k--) if (ents[k].item_id === row.item_id && ents[k].day === today) ents.splice(k, 1); ents.push(row);
+      box.querySelectorAll("[data-rs]").forEach(x => x.classList.toggle("on", +x.dataset.rs <= v)); wkToast(`⭐ ${v}টা তারা দেওয়া হয়েছে`); } catch (e) { notify(e.message); }
+  }));
   main.querySelectorAll("[data-rate]").forEach(b => b.onclick = async () => { S.wkWho = b.dataset.rate; S.wkDay = today; await viewWork(main); main.querySelector(".wkstars")?.scrollIntoView({ behavior: "smooth", block: "center" }); });
   if (!sadm) return;
   // ---- কাজের ঘর সাজানো ----
