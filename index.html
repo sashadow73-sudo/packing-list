@@ -1837,12 +1837,13 @@ async function viewWork(main) {
   const rateVal = (i, d) => i.period === "day" ? doneOn(i, d) : doneWeek(i, d);   // তারা: দিনের হলে সেদিনের, নাহলে সপ্তাহের
   const BONUS = ["rating", "pack_err", "auto_rcv", "auto_web", "auto_ret"];
   const didWork = (uid, d) => items.some(i => i.user_id === uid && i.active && !BONUS.includes(i.kind) && (i.kind === "pack" ? (pDay(uid, d)?.packed || 0) > 0 : i.kind === "pack_set" ? pDay(uid, d).orders != null : doneOn(i, d) > 0));
-  const prog = (i, d) => { const v = prog0(i, d); return v != null && BONUS.includes(i.kind) && !didWork(i.user_id, d) ? 0 : v; };
+  const prog = (i, d) => { const v = prog0(i, d); return v != null && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(i.user_id, d) ? 0 : v; };
   const prog0 = (i, d) => i.kind === "acheck" ? (ents.some(e => e.item_id === i.id && e.day === d) ? (doneOn(i, d) ? 1 : 0) : (d === today ? null : 0)) : i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? (pDay(i.user_id, d).orders != null ? 1 : d === today ? null : 0) : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (rateVal(i, d) ? rateVal(i, d) / 5 : null) : ["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0) ? null   // টার্গেট নেই = শুধু হিসাব, নম্বরে ধরা হবে না
     : i.period === "week" ? weekProg(i, d) : doneOn(i, d) / (tgtOn(i, d) || 1);
-  // সপ্তাহের কাজ (যেমন লাইভ সপ্তাহে ২টা): রোজ গোনা হয় না — সপ্তাহের শেষ কাজের দিনে একবার, পুরো সপ্তাহে যা হয়েছে ÷ টার্গেট
+  // সপ্তাহের কাজ (যেমন লাইভ সপ্তাহে ২টা): সপ্তাহ শেষ (শেষ কাজের দিন) হলে পুরো সপ্তাহের ফল (যা হয়েছে ÷ টার্গেট) সেই সপ্তাহের
+  // প্রতিটা কাজের দিনে বসে — কিন্তু যেদিন নিজে কোনো কাজ জমা দেয়নি সেদিন ০ (prog-এ); সপ্তাহ শেষ না হলে গোনা হয় না
   function weekProg(i, d) { const w = wkWeekStart(d), wd = [0, 1, 2, 3, 4, 5, 6].map(k => wkAddDays(w, k)).filter(workDay);
-    if (!wd.length || d !== wd[wd.length - 1]) return null; return wd.reduce((a, x) => a + doneOn(i, x), 0) / (num(i.target) || 1); }
+    if (!wd.length || wd[wd.length - 1] > today) return null; return wd.reduce((a, x) => a + doneOn(i, x), 0) / (num(i.target) || 1); }
   const KIND_ICON = { acheck: ["✅", "#dcfce7"], pack: ["📦", "#dcfce7"], pack_err: ["⚠️", "#fee2e2"], pack_set: ["📋", "#ffedd5"], auto_rcv: ["📦", "#ffedd5"], auto_web: ["🌐", "#e0e7ff"], auto_ret: ["↩️", "#e0f2fe"], rating: ["⭐", "#fef9c3"], links: ["🔗", "#e0e7ff"], ids: ["🧾", "#fef3c7"], count: ["🔢", "#dcfce7"], photos: ["📷", "#fce7f3"], check: ["✔️", "#e0f2fe"], team: ["👥", "#ffedd5"] };
   const iconOf = (it) => it.kind === "links" && (it.platforms || [])[0] ? { fb: ["f", "#1877f2"], ig: ["◎", "#d62976"], yt: ["▶", "#ff0000"], tt: ["♪", "#111"] }[it.platforms[0]] : null;
   // মাসের হিসাব = প্রতিদিনের মোট নম্বর যোগ করে (কাজ ১০০ + হাজিরা ২০ = দিনে ১২০)
@@ -2053,7 +2054,7 @@ async function viewWork(main) {
   ${adm && myItems.length ? (() => {   // অ্যাডমিন: কেউ জিজ্ঞেস করলে দেখানোর জন্য — ওই দিনের প্রতিটা ঘরে কত পেল
     const d = S.wkDay, its = itemsOn(who, d).filter(i => i.active && i.points > 0);
     const why = (i) => { const k = i.kind;
-      if (i.period === "week" && k !== "rating") return "সপ্তাহের কাজ — সপ্তাহের শেষ দিনে (বৃহস্পতিবার) গোনা হয়";
+      if (i.period === "week" && k !== "rating") return "সপ্তাহের কাজ — সপ্তাহ শেষ হলে (বৃহস্পতিবার) গোনা হবে";
       if (["count", "photos", "links", "ids", "check"].includes(k) && !(num(i.target) > 0)) return "টার্গেট নেই, শুধু হিসাব";
       if (k === "acheck") return "অ্যাডমিন এখনো টিক দেননি"; if (k === "rating") return "সেদিনের তারা দেওয়া হয়নি";
       if (k === "pack") return "অর্ডারের দল সংখ্যা লেখেনি, বা প্রশ্নের মীমাংসা হয়নি"; if (k === "pack_err") return "এ মাসে এখনো প্যাক শুরু হয়নি";
@@ -2066,7 +2067,7 @@ async function viewWork(main) {
     const dl = new Date(d + "T12:00:00").toLocaleDateString("bn-BD", { weekday: "long", day: "numeric", month: "long" });
     return `<details class="card wkbrk"><summary><b>🧾 ${esc(nm(whoP))} — ${dl}-এর নম্বর কোথায় কত</b><span class="mute" style="margin-left:auto;font-size:13px">মোট ${wp == null && ap == null ? "—" : BN((wp ?? 0) + (ap ?? 0)) + "/১২০"} · খুলুন ▾</span></summary>
       <table class="wkbt"><thead><tr><th>কাজের ঘর</th><th>কী হয়েছে</th><th class="n">পেয়েছে</th></tr></thead><tbody>
-      ${R.map(({ i, v, got }) => `<tr class="${v == null ? "skip" : ""}"><td>${esc(i.title)}</td><td>${v == null ? `<span class="mute">${why(i)}</span>` : v === 0 && BONUS.includes(i.kind) && !didWork(who, d) ? "সেদিন নিজে কোনো কাজ জমা দেয়নি" : BN(Math.round(Math.min(1, v) * 100)) + "% হয়েছে"}</td><td class="n">${v == null ? "—" : `<b>${BN(got)}</b> / ${BN(i.points)}`}</td></tr>`).join("")}
+      ${R.map(({ i, v, got }) => `<tr class="${v == null ? "skip" : ""}"><td>${esc(i.title)}</td><td>${v == null ? `<span class="mute">${why(i)}</span>` : v === 0 && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(who, d) ? "সেদিন নিজে কোনো কাজ জমা দেয়নি" : BN(Math.round(Math.min(1, v) * 100)) + "% হয়েছে"}</td><td class="n">${v == null ? "—" : `<b>${BN(got)}</b> / ${BN(i.points)}`}</td></tr>`).join("")}
       <tr class="sum"><td colspan="2">কাজ: যে ঘরগুলো গোনা হয়েছে তার মোট ${BN(tot)}-এর মধ্যে ${BN(Math.round(got * 10) / 10)} পেয়েছে</td><td class="n"><b>${wp == null ? "—" : BN(wp)}</b> / ১০০</td></tr>
       <tr class="sum"><td>হাজিরা</td><td>${e.st === "absent" ? "আসেনি" : e.st === "holiday" || e.st === "off" ? "ছুটির দিন" : e.st === "leave" ? "ছুটি নিয়েছে" : esc(e.txt || (e.st === "ok" ? "সময়মতো" : "—"))}</td><td class="n"><b>${ap == null ? "—" : BN(ap)}</b> / ২০</td></tr>
       <tr class="sum tot"><td colspan="2">সেদিনের মোট</td><td class="n"><b>${wp == null && ap == null ? "—" : BN((wp ?? 0) + (ap ?? 0))}</b> / ১২০</td></tr>
