@@ -1416,6 +1416,12 @@ async function viewAttendance(main, stGiven) {
     .aset summary{list-style:none;cursor:pointer;display:flex;align-items:center;font-size:17px;font-weight:700} .aset summary::-webkit-details-marker{display:none}
     .aset summary:after{content:"✏️ খুলুন";margin-left:auto;font-size:13px;color:#0f766e;background:#ecfdf5;border-radius:99px;padding:6px 14px} .aset[open] summary:after{content:"▲ বন্ধ করুন"}
     .aset h3{margin:18px 0 8px;font-size:15px}
+    .anrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:14px 0}
+    .anc{display:flex;flex-direction:column;gap:3px;padding:10px 14px;border-radius:14px;border:1px solid;font-size:13px;line-height:1.5;color:#334155}
+    .anc b:first-child{font-size:13.5px} .anc small{font-size:11.5px;color:#64748b}
+    .anc.warn{background:#fff7ed;border-color:#fed7aa} .anc.warn b:first-child{color:#c2410c}
+    .anc.rec{background:#fffbeb;border-color:#fde68a} .anc.rec b:first-child{color:#92400e}
+    .anc.ot{background:#ecfdf5;border-color:#bbf7d0} .anc.ot b:first-child{color:#047857}
     .anote{display:flex;gap:12px;align-items:flex-start;margin:14px 0;padding:12px 16px;border-radius:16px;background:linear-gradient(135deg,#ecfdf5,#f0f9ff);border:1px solid #d1fae5;font-size:13.5px;color:#334155;line-height:1.55} .anote .ic{font-size:24px;line-height:1} .anote b{color:#065f46}
     .attgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
     .anet{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #eef2f7;border-radius:12px;margin-top:6px;background:#fff} .anet .ip{color:#94a3b8;font-size:12.5px} .anet button{margin-left:auto}
@@ -1450,27 +1456,19 @@ async function viewAttendance(main, stGiven) {
         : `<button class="abtn reg" id="reg"><span class="fp">📱</span>ফোন রেজিস্টার</button><div class="hint">একবারই, নিজের ফোন থেকে। ফোন বদলালে অ্যাডমিনকে বলুন।</div>`}
     </div>
   </div>
-  ${mySum.late || mySum.forgot ? `<div class="awarn"><b>⚠️ সতর্কতা — এই মাসে</b>
-    ${mySum.late ? `<div>⏰ আপনি <b>${BNd(mySum.late)} দিন</b> দেরি করেছেন${mySum.lunchLate ? ` (এর মধ্যে লাঞ্চে ${BNd(mySum.lunchLate)} দিন)` : ""} — মোট <b>${minTxt(mySum.lateMin)}</b> · তারিখ: ${BNd(mySum.lateDays.join(", "))}</div>` : ""}
-    ${mySum.forgot ? `<div>👆 আপনি <b>${BNd(mySum.forgot)} বার</b> আঙুল দিতে ভুলে গেছেন · তারিখ: ${BNd(mySum.forgotDays.join(", "))}</div>` : ""}
-    <div class="mute" style="font-size:12px;margin-top:4px">দেরি আর ভুল মাসের নম্বর কমায়। সময়মতো আঙুল দিন।</div></div>` : ""}
-  ${(() => {   // আজ দেরি হয়ে থাকলে: ৬টার পর কতক্ষণ থাকলে কাটা নম্বর ফিরবে (নিজের পাতায়, যাওয়ার আগে)
+  <div class="anrow">
+  ${mySum.late || mySum.forgot ? `<div class="anc warn"><b>⚠️ এই মাসে</b><span>${mySum.late ? `⏰ দেরি <b>${BNd(mySum.late)} দিন</b> (${minTxt(mySum.lateMin)})` : ""}${mySum.late && mySum.forgot ? " · " : ""}${mySum.forgot ? `👆 আঙুল ভুল <b>${BNd(mySum.forgot)} বার</b>` : ""}</span><small>তারিখ: ${BNd([...new Set([...(mySum.lateDays || []), ...(mySum.forgotDays || [])])].sort((x, y) => x - y).join(", "))}</small></div>` : ""}
+  ${(() => {   // আজ দেরি হয়ে থাকলে: ৬টার পর কতক্ষণ থাকলে কাটা নম্বর ফিরবে
     if (!myRow?.in_at || myRow.out_at || !(E.mlate || E.llate) || E.lunchOpen) return "";
     const endM = hm2min(cfg.end_time), g = E.g ?? cfg.grace_min ?? 15, lg = E.lg ?? cfg.lunch_grace_min ?? 10, ml = E.mlate || 0, ll = E.llate || 0;
-    const steps = [];   // প্রতিটা কাটা ফেরাতে কত মিনিট বাড়তি কাজ লাগবে (মাফ = বাড়তির অর্ধেক; আগে সকালের, পরে লাঞ্চের)
-    if (ml >= 60) steps.push({ ot: 2 * (ml - 59), why: "সকালের ১ ঘণ্টার বেশি দেরি" });
-    if (ml > g) steps.push({ ot: 2 * (ml - g), why: "সকালের দেরি" });
-    if (ll >= 30) steps.push({ ot: 2 * (ml + ll - 29), why: "লাঞ্চে ৩০ মিনিটের বেশি দেরি" });
-    if (ll > lg) steps.push({ ot: 2 * (ml + ll - lg), why: "লাঞ্চে দেরি" });
-    if (!steps.length) return "";
-    steps.sort((a, b) => a.ot - b.ot);
-    const cut = steps.length * (AMAX / 4), clk = (m) => { const h = Math.floor(m / 60), mi = m % 60; return BNt(String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0")); };
-    let got = 0;
-    return `<div class="anote" style="background:linear-gradient(135deg,#fff7ed,#fef3c7);border-color:#fde68a"><span class="ic">⏳</span><div><b style="color:#9a3412">আজ দেরির জন্য ${BNd(cut)} নম্বর কাটা যাচ্ছে — বাড়তি কাজ করে ফেরত নিন</b>
-      <div style="margin-top:4px;display:flex;flex-direction:column;gap:3px">${steps.map(st => { got += AMAX / 4; return `<div>🕕 <b>${clk(endM + st.ot)}</b> পর্যন্ত থাকলে (৬টার পর ${minTxt(st.ot)}) → <b style="color:#047857">+${BNd(AMAX / 4)}</b> <span class="mute" style="font-size:12px">(${st.why} মাফ · মোট ফেরত ${BNd(got)})</span></div>`; }).join("")}</div>
-      <div class="mute" style="font-size:12px;margin-top:3px">যাওয়ার সময় আঙুল দিতে ভুলবেন না — যাওয়ার আঙুলের সময় দিয়েই হিসাব হয়।</div></div></div>`;
+    const steps = [];
+    if (ml >= 60) steps.push(2 * (ml - 59)); if (ml > g) steps.push(2 * (ml - g)); if (ll >= 30) steps.push(2 * (ml + ll - 29)); if (ll > lg) steps.push(2 * (ml + ll - lg));
+    if (!steps.length) return ""; steps.sort((a, b) => a - b);
+    const q = AMAX / 4, clk = (mm) => BNt(String(Math.floor(mm / 60)).padStart(2, "0") + ":" + String(mm % 60).padStart(2, "0"));
+    return `<div class="anc rec"><b>⏳ আজ −${BNd(steps.length * q)} নম্বর</b><span>${steps.map((o, n) => `<b>${clk(endM + o)}</b> পর্যন্ত থাকলে <b style="color:#047857">+${BNd((n + 1) * q)}</b>`).join(" · ")}</span><small>যাওয়ার সময় আঙুল দিলে সেই সময়ে হিসাব</small></div>`;
   })()}
-  <div class="anote"><span class="ic">💪</span><div><b>বাড়তি সময় কাজ করলে দেরি মাফ</b><div>অফিস ছুটির (${BNt(cfg.end_time.slice(0, 5))}) পর যতক্ষণ বাড়তি কাজ করবেন, তার <b>অর্ধেক সময়</b> সেদিনের দেরি থেকে বাদ দেওয়া হবে — আগে সকালের দেরি, তারপর লাঞ্চের দেরি। যেমন: ১ ঘণ্টা দেরি করলে ২ ঘণ্টা বাড়তি কাজ করলেই পুরো দেরি মাফ, নম্বরও ফিরে আসবে।</div><div class="mute" style="font-size:12px;margin-top:3px">👆 যাওয়ার আঙুল দিনে একবারই নেয় — অফিস থেকে বের হওয়ার সময়ই দেবেন।</div></div></div>
+  <div class="anc ot"><b>💪 বাড়তি কাজে দেরি মাফ</b><span>${BNt(cfg.end_time.slice(0, 5))}-এর পর যত কাজ, তার <b>অর্ধেক</b> দেরি মাফ</span><small>যাওয়ার আঙুল দিনে একবার — বের হওয়ার সময় দিন</small></div>
+  </div>
   <div class="atiles">
     <div class="atile"><span>আজ আসা</span><b>${myRow?.in_at ? BNt(attT(myRow.in_at)) : "—"}</b></div>
     <div class="atile"><span>আজ যাওয়া</span><b>${myRow?.out_at ? BNt(attT(myRow.out_at)) : "—"}</b></div>
