@@ -1826,7 +1826,9 @@ async function viewWork(main) {
     return n ? Math.round(got / n * 100) : null;
   };
   // কাজ জমা দিতে পারে শুধু নিজে, আজকের দিনে — অ্যাডমিন অন্যের পাতা শুধু দেখবে
-  const canEdit = who === S.me.id && S.wkDay === today;
+  // শনিবারে আগের দিনের (শুক্রবারের, বাসা থেকে করা) কাজও লেখা যায় — RLS: pl_work_day_ok
+  const yday = wkAddDays(today, -1), friEdit = new Date(today + "T12:00:00").getDay() === 6;
+  const canEdit = who === S.me.id && (S.wkDay === today || (friEdit && S.wkDay === yday));
   const myItems = items.filter(i => i.user_id === who && (i.active || sadm)).sort((a, b) => a.position - b.position);
   const dayOff = !workDay(S.wkDay);
   const BN = (n) => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
@@ -1839,7 +1841,7 @@ async function viewWork(main) {
   const rateVal = (i, d) => i.period === "day" ? doneOn(i, d) : doneWeek(i, d);   // তারা: দিনের হলে সেদিনের, নাহলে সপ্তাহের
   const BONUS = ["rating", "pack_err", "auto_rcv", "auto_web", "auto_ret"];
   const didWork = (uid, d) => items.some(i => i.user_id === uid && i.active && !BONUS.includes(i.kind) && (i.kind === "pack" ? (pDay(uid, d)?.packed || 0) > 0 : i.kind === "pack_set" ? pDay(uid, d).orders != null : doneOn(i, d) > 0));
-  const prog = (i, d) => { const v = prog0(i, d); return v != null && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(i.user_id, d) ? 0 : v; };
+  const prog = (i, d) => { if (i.period === "week" && i.kind !== "rating" && !workDay(d)) return null; const v = prog0(i, d); return v != null && (BONUS.includes(i.kind) || (i.period === "week" && i.kind !== "rating")) && !didWork(i.user_id, d) ? 0 : v; };
   const prog0 = (i, d) => i.kind === "acheck" ? (ents.some(e => e.item_id === i.id && e.day === d) ? (doneOn(i, d) ? 1 : 0) : (d === today ? null : 0)) : i.kind === "pack" ? packRatio(i, d) : i.kind === "pack_err" ? errScore(i) : i.kind === "pack_set" ? (pDay(i.user_id, d).orders != null ? 1 : d === today ? null : 0) : isAuto(i) ? autoStat(i).ratio : i.kind === "rating" ? (rateVal(i, d) ? rateVal(i, d) / 5 : null) : ["count", "photos", "links", "ids", "check"].includes(i.kind) && !(num(i.target) > 0) ? null   // টার্গেট নেই = শুধু হিসাব, নম্বরে ধরা হবে না
     : i.pool_key && i.period === "day" ? poolProg(i, d).p
     : i.period === "week" ? weekProg(i, d) : doneOn(i, d) / (tgtOn(i, d) || 1);
@@ -1864,7 +1866,9 @@ async function viewWork(main) {
   const monthSum = (uid) => { let w = 0, a = 0, days = 0, any = false;
     for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (!workDay(d)) continue;
       const dw = dayWorkPts(uid, d), da = dayAttPts(uid, d); if (dw == null && da == null) continue; any = true; days++; w += dw ?? 0; a += da ?? 0; }
-    return any ? { w, a, t: w + a, max: days * DMAX, days } : null; };
+    // ছুটির দিনে (শুক্রবার) বাসা থেকে করা কাজ = বোনাস: কাজের নম্বর যোগ হয়, সর্বোচ্চ বাড়ে না, না করলে কাটে না
+    let bonus = 0; for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (workDay(d) || (cfg.start_day && d < cfg.start_day) || !didWork(uid, d)) continue; const b = dayWorkPts(uid, d); if (b > 0) { bonus += b; any = true; } }
+    return any ? { w: w + bonus, a, t: w + a + bonus, max: days * DMAX, days, bonus } : null; };
   const todayPctFor = (uid) => {   // কারও আজকের কাজ কত % হলো (সব ঘর মিলিয়ে, অসম্পূর্ণগুলোসহ)
     const its = itemsOn(uid, today).filter(i => i.active && i.points > 0 && prog(i, today) != null);
     const tot = its.reduce((a, i) => a + i.points, 0);
@@ -2045,13 +2049,13 @@ async function viewWork(main) {
       <div class="seg wkseg"><button data-rm="day" class="${mode === "day" ? "on" : ""}">${adm ? "দৈনিক" : "আজ"}</button><button data-rm="month" class="${mode === "month" ? "on" : ""}">${adm ? "মাসিক" : "এই মাস"}</button>${adm ? `<button data-rm="grid" class="${mode === "grid" ? "on" : ""}">📅 দিনে দিনে</button>` : ""}</div>
       <span class="sp"></span>${adm && mode === "day" ? `<input type="date" id="wkrd" value="${rd}" max="${today}" style="width:auto">` : ""}${adm && mode !== "day" ? `<input type="month" id="wkm" value="${S.wkMonth}" max="${today.slice(0, 7)}" style="width:auto">` : ""}</div>`;
     if (mode === "grid") {   // পুরো মাস: প্রতিজনের প্রতিদিনের মোট (১০০-এর মধ্যে), শেষে মাসের মোট
-      const days = []; for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (workDay(d)) days.push(d); }
+      const days = []; for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (workDay(d) || ((!cfg.start_day || d >= cfg.start_day) && people.some(p => didWork(p.id, d)))) days.push(d); }
       const P = people.filter(p => items.some(x => x.user_id === p.id)).map(p => ({ p, m: monthSum(p.id) })).sort((x, y) => (y.m?.t ?? -1) - (x.m?.t ?? -1));
       const col = (t) => t == null ? "#f8fafc" : t >= 80 ? "#bbf7d0" : t >= 60 ? "#dcfce7" : t >= 40 ? "#fef3c7" : t >= 20 ? "#fed7aa" : "#fecaca";
       return `<div class="card wkrankcard">${head}
       <p class="mute" style="margin:4px 0 8px;font-size:12.5px">প্রতিটা ঘরে সেদিনের মোট (কাজ ৬০ + হাজিরা ৪০ = ১০০)। ঘরে মাউস রাখলে ভাগ দেখাবে, চাপলে সেদিনের কাজ খুলবে। সবুজ = ভালো, লাল = কম।</p>
-      ${days.length ? `<div class="tw"><table class="wkgrid2"><thead><tr><th style="text-align:left">নাম</th>${days.map(d => `<th title="${d}">${BN(+d.slice(8))}<br><small>${new Date(d + "T12:00:00").toLocaleDateString("bn-BD", { weekday: "narrow" })}</small></th>`).join("")}<th>মোট</th><th>%</th></tr></thead><tbody>
-      ${P.map(({ p, m }) => `<tr><td style="text-align:left;white-space:nowrap"><b>${esc(nm(p))}</b></td>${days.map(d => { const w = dayWorkPts(p.id, d), a = dayAttPts(p.id, d), t = w == null && a == null ? null : (w ?? 0) + (a ?? 0);
+      ${days.length ? `<div class="tw"><table class="wkgrid2"><thead><tr><th style="text-align:left">নাম</th>${days.map(d => `<th title="${d}${workDay(d) ? "" : " — ছুটির দিন, বোনাস"}" style="${workDay(d) ? "" : "color:#b45309"}">${workDay(d) ? "" : "🎁"}${BN(+d.slice(8))}<br><small>${new Date(d + "T12:00:00").toLocaleDateString("bn-BD", { weekday: "narrow" })}</small></th>`).join("")}<th>মোট</th><th>%</th></tr></thead><tbody>
+      ${P.map(({ p, m }) => `<tr><td style="text-align:left;white-space:nowrap"><b>${esc(nm(p))}</b></td>${days.map(d => { const off = !workDay(d), w = off && !didWork(p.id, d) ? null : dayWorkPts(p.id, d), a = off ? null : dayAttPts(p.id, d), t = w == null && a == null ? null : (w ?? 0) + (a ?? 0);
           return `<td data-cell="${p.id}|${d}" style="background:${col(t)}" title="${esc(nm(p))} · ${d}\nকাজ ${w ?? "—"}/৬০ · হাজিরা ${a ?? "—"}/৪০">${t == null ? "—" : BN(t)}</td>`; }).join("")}
         <td><b>${m ? BN(m.t) : "—"}</b><span class="mute" style="font-size:11px">${m ? "/" + BN(m.max) : ""}</span></td><td><b>${m && m.max ? BN(Math.round(m.t / m.max * 100)) + "%" : "—"}</b></td></tr>`).join("")}
       </tbody></table></div>` : `<p class="mute">এই মাসে এখনো কোনো কাজের দিন যায়নি।</p>`}</div>`;
@@ -2071,7 +2075,7 @@ async function viewWork(main) {
     <div style="position:relative;z-index:1;flex:1;min-width:220px">
       <h2>${adm ? esc(nm(whoP)) + "-এর কাজ" : "আজকের কাজ"}</h2>
       <div class="sub">${dLabel}${adm ? "" : " · " + esc(nm(S.me))}</div>
-      <div class="chips"><span class="chip">🏆 ${(() => { const w = wpts(todayPctFor(who)), a = (() => { const e = attEval(att.find(x => x.user_id === who && x.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === who)), today, H, attLv.find(x => x.user_id === who && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * AMAX) : e.st === "absent" ? 0 : null; })(); return w == null && a == null ? "আজ —" : `আজ ${BN((w ?? 0) + (a ?? 0))}/${BN(DMAX)}`; })()}</span><span class="chip">📅 ${(() => { const m = monthSum(who); return m ? `এই মাসে ${BN(m.t)}/${BN(m.max)}` : "এই মাসে —"; })()}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🛋️ আজ হিসাব হবে না"}</span>` : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
+      <div class="chips"><span class="chip">🏆 ${(() => { const w = wpts(todayPctFor(who)), a = (() => { const e = attEval(att.find(x => x.user_id === who && x.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === who)), today, H, attLv.find(x => x.user_id === who && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * AMAX) : e.st === "absent" ? 0 : null; })(); return w == null && a == null ? "আজ —" : `আজ ${BN((w ?? 0) + (a ?? 0))}/${BN(DMAX)}`; })()}</span><span class="chip">📅 ${(() => { const m = monthSum(who); return m ? `এই মাসে ${BN(m.t)}/${BN(m.max)}` : "এই মাসে —"; })()}</span>${dayOff ? `<span class="chip">${H[S.wkDay] ? "🎉 ছুটির দিন" : "🎁 ছুটির দিন — যা কাজ করবেন বোনাস"}</span>` : ""}${who === S.me.id && friEdit ? (S.wkDay === today ? `<button class="chip" data-fri style="cursor:pointer;border:0;background:#fef3c7;color:#92400e;font-weight:700">📅 শুক্রবারের কাজ লিখুন</button>` : S.wkDay === yday ? `<button class="chip" data-tod style="cursor:pointer;border:0;background:#dcfce7;color:#166534;font-weight:700">↩ আজকের কাজে ফিরুন</button>` : "") : ""}${!canEdit ? `<span class="chip">👁️ শুধু দেখা${who !== S.me.id ? " — কাজ জমা দেবে " + esc(nm(whoP)) + " নিজে" : ""}</span>` : ""}</div>
       ${adm ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><select id="wkwho" style="width:auto;min-width:160px">${people.map(p => `<option value="${p.id}" ${p.id === who ? "selected" : ""}>${esc(nm(p))}</option>`).join("")}</select><input type="date" id="wkd" value="${S.wkDay}" max="${today}" style="width:auto"></div>` : `<input type="date" id="wkd" value="${S.wkDay}" style="display:none">`}
     </div>
     <div class="wkring" id="wkring"><div><b id="wkringv">০%</b><small>আজ</small></div></div>
@@ -2366,6 +2370,8 @@ async function viewWork(main) {
   ring();
 
   // ---- নেভিগেশন ----
+  main.querySelector("[data-fri]")?.addEventListener("click", () => { S.wkDay = yday; viewWork(main); });
+  main.querySelector("[data-tod]")?.addEventListener("click", () => { S.wkDay = today; viewWork(main); });
   main.querySelector("#wkd").onchange = (e) => { S.wkDay = e.target.value > today ? today : (e.target.value || today); viewWork(main); };
   if (!adm) return;
   const wkmEl = main.querySelector("#wkm"); if (wkmEl) wkmEl.onchange = (e) => { S.wkMonth = e.target.value || today.slice(0, 7); viewWork(main); };
