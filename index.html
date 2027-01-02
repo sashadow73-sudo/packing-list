@@ -1963,7 +1963,7 @@ async function viewWork(main) {
     .wk2 .wkgrid{gap:16px}
     .wk2 .wkc{--ac:#0f766e;--acs:#ccfbf1;position:relative;overflow:hidden;background:#fff!important;border:1px solid #edf1f6!important;border-left:1px solid #edf1f6!important;border-radius:20px;padding:18px 18px 16px;gap:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 28px -20px rgba(15,23,42,.25)}
     .wk2 .wkc:before{content:"";position:absolute;left:0;top:0;right:0;height:4px;background:linear-gradient(90deg,var(--ac),color-mix(in srgb,var(--ac) 40%,#fff))}
-    .wk2 .wkc.g-post{--ac:#7c3aed;--acs:#ede9fe} .wk2 .wkc.g-order{--ac:#ea580c;--acs:#ffedd5} .wk2 .wkc.g-web{--ac:#2563eb;--acs:#dbeafe} .wk2 .wkc.g-store{--ac:#0d9488;--acs:#ccfbf1} .wk2 .wkc.g-office{--ac:#475569;--acs:#e2e8f0}
+    .wk2 .wkc.gg-post{--ac:#7c3aed;--acs:#ede9fe} .wk2 .wkc.gg-order{--ac:#ea580c;--acs:#ffedd5} .wk2 .wkc.gg-web{--ac:#2563eb;--acs:#dbeafe} .wk2 .wkc.gg-store{--ac:#0d9488;--acs:#ccfbf1} .wk2 .wkc.gg-office{--ac:#475569;--acs:#e2e8f0}
     .wk2 .wkc:hover,.wk2 .wkc:focus-within{transform:translateY(-3px);border-color:color-mix(in srgb,var(--ac) 35%,#fff)!important;box-shadow:0 2px 4px rgba(15,23,42,.05),0 20px 36px -22px color-mix(in srgb,var(--ac) 70%,transparent)}
     .wk2 .wkc .ico{width:46px;height:46px;border-radius:14px;background:var(--acs)!important;box-shadow:none!important;font-size:21px}
     .wk2 .wkc .tt{font-size:15.5px;font-weight:700;color:#0f172a} .wk2 .wkc .meta{font-size:11.5px;color:#94a3b8;font-weight:600}
@@ -2261,7 +2261,7 @@ async function viewWork(main) {
     if (head) { box.appendChild(secHead(...head)); return; }
     const tg = tgtOn(it, S.wkDay) || 1, money = it.kind === "team" || (it.kind === "count" && tg >= 1000);
     const [ic, bg] = KIND_ICON[it.kind] || ["•", "#eef2f7"], pi = iconOf(it);
-    const el = document.createElement("div"); el.className = "wkc " + gcls(it) + (it.kind === "team" ? " wkteam wide strip" : "") + (["pack_err", "pack_set"].includes(it.kind) ? " wide" : "");
+    const el = document.createElement("div"); el.className = "wkc " + gcls(it) + " gg-" + grpOf(it) + (it.kind === "team" ? " wkteam wide strip" : "") + (["pack_err", "pack_set"].includes(it.kind) ? " wide" : "");
     const pfTxt = (it.platforms || []).length ? " · " + it.platforms.map(p => WK_PF[p]).join(", ") : "";
     el.innerHTML = `<div class="top"><span class="ico" style="background:${pi ? pi[1] : bg};color:${pi ? "#fff" : "inherit"}">${pi ? pi[0] : ic}</span>
         <div style="min-width:0"><div class="tt">${esc(it.title)}</div>${adm ? `<div class="meta">${WK_KIND[it.kind]}${pfTxt}${it.period === "week" ? " · এই সপ্তাহে" : ""} · ${it.points ? it.points + " নম্বর" : "শুধু হিসাব"}</div>` : `<div class="meta">${it.period === "week" ? "এই সপ্তাহে · " : ""}${it.points ? BN(it.points) + " নম্বর" : "শুধু হিসাব"}</div>`}</div>
