@@ -2017,7 +2017,10 @@ async function viewWork(main) {
     .wked summary{list-style:none;cursor:pointer;display:flex;align-items:center;flex-wrap:wrap} .wked summary::-webkit-details-marker{display:none}
     .wked .wkedbtn{margin-left:auto;font-size:13px;font-weight:700;color:#0f766e;background:#ecfdf5;border-radius:99px;padding:6px 14px}
     .wked .wkedbtn:after{content:"✏️ বদলাতে খুলুন"} .wked[open] .wkedbtn:after{content:"▲ বন্ধ করুন"}
-    @media (max-width:600px){.wkhero{padding:18px}.wkring{width:80px;height:80px}.wkgrid{grid-template-columns:1fr}}
+    @media (max-width:600px){.wkhero{padding:18px}.wkring{width:80px;height:80px}.wkgrid{grid-template-columns:minmax(0,1fr)}
+      .wkc{min-width:0;padding:14px} .wkchip{min-width:0;max-width:100%} .wkchip a,.wkchip b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .wkbt{font-size:12.5px} .wkbt td,.wkbt th{padding:6px 4px} .wkbrk summary{font-size:14px}
+      main{overflow-x:hidden}}
   </style>
   ${who === S.me.id && friEdit ? `<div class="card" style="background:${S.wkDay === yday ? "#dcfce7" : "#fef3c7"};border:1px solid ${S.wkDay === yday ? "#86efac" : "#fcd34d"};display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px">
     <span style="font-size:26px">${S.wkDay === yday ? "📝" : "🏠"}</span><div style="flex:1;min-width:200px">${S.wkDay === yday ? `<b>এখন শুক্রবারের (কালকের) কাজ লিখছেন</b><div class="mute" style="font-size:12.5px">নিচের ঘরগুলোতে কালকের অর্ডার, লিংক, ছবি দিন — বোনাস নম্বর হিসেবে যোগ হবে। শেষ হলে আজকের কাজে ফিরুন।</div>` : `<b>কাল শুক্রবার বাসা থেকে কাজ করেছেন?</b><div class="mute" style="font-size:12.5px">আজ (শনিবার) সারাদিন কালকের কাজ লিখতে পারবেন — বোনাস নম্বর। কাজ না করলে কিছু কাটবে না।</div>`}</div>
