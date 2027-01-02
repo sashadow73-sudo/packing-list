@@ -1985,7 +1985,7 @@ async function viewWork(main) {
     .rk2ring{--p:0;--c:#10b981;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;background:conic-gradient(var(--c) calc(var(--p)*1%),#e5e7eb 0)}
     .rk2av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px;border:2px solid #fff}
     .rk2nm{flex:1;min-width:0;display:flex;flex-direction:column} .rk2nm b{font-size:15.5px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .rk2nm small{font-size:11.5px;color:#64748b;font-weight:600}
-    .rk2tot{text-align:right;line-height:1} .rk2tot b{font-size:26px;font-weight:800} .rk2tot small{font-size:12px;color:#94a3b8;font-weight:600}
+    .rk2bn{margin-top:5px;font-size:11px;font-weight:700;color:#b45309;background:#fef3c7;border-radius:99px;padding:2px 8px;display:inline-block} .rk2tot{text-align:right;line-height:1} .rk2tot b{font-size:26px;font-weight:800} .rk2tot small{font-size:12px;color:#94a3b8;font-weight:600}
     .rk2bars{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding-top:10px;border-top:1px dashed #e2e8f0}
     .rk2b{display:grid;grid-template-columns:1fr auto;gap:4px 6px;align-items:center;font-size:11.5px;color:#64748b;font-weight:600}
     .rk2b i{grid-column:1/-1;grid-row:2;height:7px;border-radius:9px;background:#eef2f7;overflow:hidden;display:block} .rk2b i em{display:block;height:100%;border-radius:9px}
@@ -2093,7 +2093,7 @@ async function viewWork(main) {
     const attToday = (uid) => { const e = attEval(att.find(a => a.user_id === uid && a.day === today), attCfgFor(cfg, attPers.find(x => x.user_id === uid)), today, H, attLv.find(x => x.user_id === uid && x.day === today)); return e.st === "ok" || e.st === "late" ? Math.round(attDayPts(e) * 100) : e.st === "absent" ? 0 : null; };
     const rows = people.filter(p => adm || items.some(x => x.user_id === p.id && x.active)).map(p => {
       // কাজের নম্বর = কাজের % (১০০-র মধ্যে); হাজিরার নম্বর আলাদা (২০-র মধ্যে) — দুটো মেশানো হয় না
-      if (mode === "month") { const m = monthSum(p.id); return m ? { p, w: m.w, ap: m.a, t: m.t, max: m.max, wmax: m.days * WMAX, amax: m.days * AMAX } : { p, w: null, ap: null, t: -1 }; }
+      if (mode === "month") { const m = monthSum(p.id); return m ? { p, w: m.w - (m.bonus || 0), ap: m.a, t: m.t, max: m.max, wmax: m.days * WMAX, amax: m.days * AMAX, bonus: m.bonus || 0 } : { p, w: null, ap: null, t: -1 }; }
       const w = rd === today ? wpts(todayPctFor(p.id)) : dayWorkPts(p.id, rd), ap = dayAttPts(p.id, rd);   // কাজ ৬০-এর, হাজিরা ৪০-এর মধ্যে
       return { p, w, ap, t: w == null && ap == null ? -1 : (w ?? 0) + (ap ?? 0), max: DMAX, wmax: WMAX, amax: AMAX };   // মোট = কাজ (৬০) + হাজিরা (৪০) = ১০০
     }).sort((x, y) => adm ? y.t - x.t : nm(x.p).localeCompare(nm(y.p)));   // কর্মচারীরা সবার নম্বর দেখে, কিন্তু কে ১ম-২য় সেটা না
@@ -2122,7 +2122,7 @@ async function viewWork(main) {
       return `<div class="rk2 ${r.p.id === who ? "sel" : ""}" ${adm ? `data-pick="${r.p.id}"` : ""}>
         <div class="rk2top"><span class="rk2ring" style="--p:${tp};--c:${tc}"><span class="rk2av" style="background:linear-gradient(135deg,hsl(${hue} 65% 45%),hsl(${(hue + 40) % 360} 70% 38%))">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span></span>
           <div class="rk2nm"><b>${esc(nm(r.p))}</b>${adm && r.t >= 0 ? `<small>${["🥇 প্রথম", "🥈 দ্বিতীয়", "🥉 তৃতীয়"][i] || BN(i + 1) + " নম্বরে"}</small>` : ""}</div>
-          <div class="rk2tot" style="color:${r.t >= 0 ? tc : "#94a3b8"}"><b>${r.t >= 0 ? BN(r.t) : "—"}</b><small>/${BN(r.max || DMAX)}</small></div></div>
+          <div class="rk2tot" style="color:${r.t >= 0 ? tc : "#94a3b8"}"><b>${r.t >= 0 ? BN(r.t) : "—"}</b><small>/${BN(r.max || DMAX)}</small>${r.bonus ? `<div class="rk2bn" title="ছুটির দিনে (শুক্রবার) বাসা থেকে করা কাজের বাড়তি নম্বর — সর্বোচ্চের বাইরে">🎁 +${BN(r.bonus)} বোনাস</div>` : ""}</div></div>
         ${adm ? `<div class="rk2bars">
           <div class="rk2b"><span>💼 কাজ</span><i><em style="width:${wp}%;background:linear-gradient(90deg,#fbbf24,#f59e0b)"></em></i><b>${r.w == null ? "—" : BN(r.w)}<small>/${BN(r.wmax || WMAX)}</small></b></div>
           <div class="rk2b"><span>🕘 হাজিরা</span><i><em style="width:${ap}%;background:linear-gradient(90deg,#34d399,#0f766e)"></em></i><b>${r.ap == null ? "—" : BN(r.ap)}<small>/${BN(r.amax || AMAX)}</small></b></div></div>` : ""}
@@ -2132,7 +2132,7 @@ async function viewWork(main) {
         ${!adm ? `<td></td>` : `<td><span class="mute" style="font-size:12px">${mode === "day" ? rdLabel + " কাজ" : "মাসের কাজ"}</span><br>${r.w != null ? bar(Math.round(r.w / (r.wmax || 100) * 100), mode === "day" ? "#f59e0b" : "") : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
         <td><span class="mute" style="font-size:12px">${mode === "day" ? rdLabel + " হাজিরা" : "মাসের হাজিরা"}</span><br>${r.ap == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.ap}</b><span class="mute">/${r.amax}</span>`}</td>
         <td><span class="mute" style="font-size:12px">কাজের নম্বর</span><br>${r.w == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.w}</b><span class="mute">/${r.wmax}</span>`}</td>`}
-        <td style="text-align:right"><span class="mute" style="font-size:11px">মোট</span><br><span class="tot">${r.t >= 0 ? r.t : "—"}</span><span class="mute">/${r.max || DMAX}</span></td></tr>`).join("")}
+        <td style="text-align:right"><span class="mute" style="font-size:11px">মোট</span><br><span class="tot">${r.t >= 0 ? r.t : "—"}</span><span class="mute">/${r.max || DMAX}</span>${r.bonus ? `<br><span style="font-size:11px;color:#b45309;font-weight:700">🎁 +${r.bonus} বোনাস</span>` : ""}</td></tr>`).join("")}
     </tbody></table></div></div>`}`;
   })() : ""}
   <div class="wkhero">
