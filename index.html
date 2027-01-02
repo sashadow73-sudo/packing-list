@@ -960,7 +960,7 @@ function render() {
   $app.querySelectorAll(".side .nav button").forEach(b => b.onclick = () => go(b.dataset.t));
   const main = document.getElementById("main");
   const views = { attendance: viewAttendance, work: viewWork, scores: (m) => { if (!["day", "month", "grid"].includes(S.wkRankMode)) S.wkRankMode = "grid"; return viewWork(m); }, lots: viewLots, exchange: viewExchange, stickers: viewStickers, lot: viewLot, receive: viewReceive, new: viewEditor, edit: viewEditor, ...(canCargo() ? { cargo: viewCargo, cargobill: viewCargoBill } : {}), ...(isAdmin() ? { feedback: viewFeedback, report: viewReport, suppliers: viewSuppliers, activity: viewActivity } : {}), ...(isSuper() ? { staff: viewStaff, settings: viewSettings } : {}) };
-  (views[S.tab] || viewLots)(main).then(() => { if (cargoRO() && (S.tab === "cargo" || S.tab === "cargobill")) cargoLockRO(main); }).catch(e => main.innerHTML = `<div class="err">${esc(e.message)}</div>`);
+  (views[S.tab] || viewLots)(main).then(() => { if (cargoRO() && (S.tab === "cargo" || S.tab === "cargobill")) cargoLockRO(main); }).catch(e => { if (S.tab === "attendance") attLog("VIEW " + e.message); main.innerHTML = `<div class="err">${esc(e.message)}</div>`; });
   $app.querySelectorAll('.side .nav button[data-t="feedback"]').forEach(b => b.dataset.tab = "feedback");
   fbBadge();
 }
@@ -1292,6 +1292,10 @@ function attEval(row, cfg, dayStr, holidays, lv) {
 // সকালে দেরি করলে ৫ কাটে, লাঞ্চ থেকে দেরিতে ফিরলে আরও ৫ (৩০ মিনিট বা বেশি দেরি হলে মোট ১০) — দুবার দেরি = দুবার কাটা। আসেনি = ০।
 // দিনের নম্বর: কাজ ৬০ + হাজিরা ৪০ = ১০০ (ইউজারের সিদ্ধান্ত, ৩১ ডিসেম্বর ২০২৬; আগে ছিল ১০০ + ২০)
 const WMAX = 60, AMAX = 40, DMAX = WMAX + AMAX;
+// হাজিরার পাতায় সমস্যা হলে সার্ভারের লগে পাঠানো (কারণ খুঁজতে)
+function attLog(msg) { try { fn("pl-attendance", { action: "clientlog", msg: String(msg) + " | " + navigator.userAgent.slice(0, 120) }).catch(() => {}); } catch (e) {} }
+window.addEventListener("error", (e) => { if (S?.tab === "attendance") attLog("JS " + e.message + " @" + (e.lineno || "")); });
+window.addEventListener("unhandledrejection", (e) => { if (S?.tab === "attendance") attLog("REJ " + (e.reason?.message || e.reason)); });
 function attDayPts(e) {
   if (!e || (e.st !== "ok" && e.st !== "late")) return 0;
   let p = 1;
@@ -1548,7 +1552,7 @@ async function viewAttendance(main, stGiven) {
     } catch (e) { rg.disabled = false; notify(/NotAllowed|cancel/i.test(e.name + e.message) ? "বাতিল হয়েছে — আবার চাপুন" : e.message); }
   };
   main.querySelectorAll("#punch,.aalt").forEach(pb => pb.onclick = async () => {
-    const kind = pb.dataset.kind;
+    const kind = pb.dataset.kind; attLog("click " + kind + " lunchOpen=" + !!E.lunchOpen);
     if (kind === "out" && E.lunchOpen) return notify("আগে 'লাঞ্চ থেকে ফিরলাম' চাপুন");
     pb.disabled = true;
     try {
@@ -1559,7 +1563,7 @@ async function viewAttendance(main, stGiven) {
       const L = { in: "✅ আসার হাজিরা", out: "🏁 যাওয়ার হাজিরা", lunch_out: "🍽️ লাঞ্চে যাওয়া", lunch_in: "🍽️ লাঞ্চ থেকে ফেরা" };
       S.attSt = null; await notify(`${L[r.kind] || "হাজিরা"} হয়েছে — ${t12(attT(r.at))} (${r.office})`);
       viewAttendance(main);
-    } catch (e) { pb.disabled = false; notify(/NotAllowed|cancel/i.test(e.name + e.message) ? "বাতিল হয়েছে — আবার চাপুন" : e.message); }
+    } catch (e) { pb.disabled = false; attLog("punch-fail " + kind + " " + e.name + ": " + e.message); notify(/NotAllowed|cancel/i.test(e.name + e.message) ? "বাতিল হয়েছে — আবার চাপুন" : e.message); }
   });
   // লাঞ্চের সময় + "বাইরে যায় না" টিক: যার যার বদলালো, "সেভ" চাপলে একসাথে সবারটা বদলাবে
   const lsave = main.querySelector("#lsave");
