@@ -1465,7 +1465,7 @@ async function viewAttendance(main, stGiven) {
     if (ml >= 60) steps.push(2 * (ml - 59)); if (ml > g) steps.push(2 * (ml - g)); if (ll >= 30) steps.push(2 * (ml + ll - 29)); if (ll > lg) steps.push(2 * (ml + ll - lg));
     if (!steps.length) return ""; steps.sort((a, b) => a - b);
     const q = AMAX / 4, clk = (mm) => BNt(String(Math.floor(mm / 60)).padStart(2, "0") + ":" + String(mm % 60).padStart(2, "0"));
-    return `<div class="anc rec" data-rec="${steps.join(",")}" data-end="${endM}" data-q="${q}"><b>⏳ আজ −${BNd(steps.length * q)} নম্বর</b><span>${steps.map((o, n) => `<b>${clk(endM + o)}</b> পর্যন্ত থাকলে <b style="color:#047857">+${BNd((n + 1) * q)}</b>`).join(" · ")}</span><small class="recnow"></small></div>`;
+    return `<div class="anc rec" data-rec="${steps.join(",")}" data-end="${endM}" data-q="${q}" data-late="${ml + ll}"><b>⏳ আজ −${BNd(steps.length * q)} নম্বর</b><span>${steps.map((o, n) => `<b>${clk(endM + o)}</b> পর্যন্ত থাকলে <b style="color:#047857">+${BNd((n + 1) * q)}</b>`).join(" · ")}</span><small class="recnow"></small></div>`;
   })()}
   <div class="anc ot"><b>💪 বাড়তি কাজে দেরি মাফ</b><span>${BNt(cfg.end_time.slice(0, 5))}-এর পর যত কাজ, তার <b>অর্ধেক</b> দেরি মাফ</span><small>যাওয়ার আঙুল দিনে একবার — বের হওয়ার সময় দিন</small></div>
   </div>
@@ -1571,9 +1571,14 @@ async function viewAttendance(main, stGiven) {
   // ⏳ বক্স: এখন চলে গেলে কত ফেরত পাবে — প্রতি মিনিটে নিজে থেকে বদলায়
   { const rb = main.querySelector("[data-rec]");
     if (rb) { const st = rb.dataset.rec.split(",").map(Number), endM = +rb.dataset.end, q = +rb.dataset.q, tot = st.length * q, el = rb.querySelector(".recnow");
-      const tick = () => { if (!document.body.contains(rb)) return clearInterval(S.recTimer); const now = attMin(new Date().toISOString()), ot = Math.max(0, now - endM), back = st.filter(o => ot >= o).length * q, nxt = st.find(o => ot < o);
-        el.innerHTML = now < endM ? `এখন চলে গেলে −${BNd(tot)} · ৬টার পর থেকে গোনা শুরু` : `এখন চলে গেলে <b style="color:${back === tot ? "#047857" : "#b45309"}">${back ? "+" + BNd(back) + " ফেরত" : "কিছু ফেরত নেই"}</b>${nxt != null ? ` · পরের +${BNd(q)} আর ${minTxt(nxt - ot)} পর` : " · পুরো ফেরত ✅"} — যাওয়ার আঙুল দিন`; };
-      clearInterval(S.recTimer); tick(); S.recTimer = setInterval(tick, 30000); } }
+      const late = +rb.dataset.late * 60, hms = (x) => { x = Math.max(0, Math.round(x)); return BNd(`${Math.floor(x / 3600)}:${String(Math.floor(x / 60) % 60).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`); };
+      const tick = () => { if (!document.body.contains(rb)) return clearInterval(S.recTimer);
+        const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Dhaka" })), nowS = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), otS = Math.max(0, nowS - endM * 60);
+        const left = late - otS / 2, back = st.filter(o => otS >= o * 60).length * q, nxt = st.find(o => otS < o * 60);
+        el.innerHTML = `<span style="font-size:15px;color:#92400e">দেরি বাকি <b style="font-size:19px;font-variant-numeric:tabular-nums">${hms(left)}</b></span>`
+          + (otS <= 0 ? ` · ৬টার পর থেকে কমতে শুরু করবে` : left <= 0 ? ` · ✅ পুরো দেরি মাফ` : ` · কমছে ⏬`)
+          + `<br>এখন চলে গেলে <b style="color:${back === tot ? "#047857" : "#b45309"}">${back ? "+" + BNd(back) + " ফেরত" : "কিছু ফেরত নেই"}</b>${nxt != null ? ` · পরের +${BNd(q)} পেতে আর <b style="font-variant-numeric:tabular-nums">${hms(nxt * 60 - otS)}</b>` : ""}`; };
+      clearInterval(S.recTimer); tick(); S.recTimer = setInterval(tick, 1000); } }
   main.querySelectorAll("#punch,.aalt").forEach(pb => pb.onclick = async () => {
     const kind = pb.dataset.kind; attLog("click " + kind + " lunchOpen=" + !!E.lunchOpen);
     if (kind === "out" && E.lunchOpen) return notify("আগে 'লাঞ্চ থেকে ফিরলাম' চাপুন");
