@@ -1540,7 +1540,9 @@ async function viewAttendance(main, stGiven) {
     <button class="btn" id="savecfg" style="margin-top:10px">💾 সেভ</button>
   </details>` : ""}`;
   // ঘড়ি চলতে থাকে
-  clearInterval(S.attClock); S.attClock = setInterval(() => { const c = document.getElementById("attclock"); if (!c) return clearInterval(S.attClock); c.textContent = BNt(attT(new Date().toISOString())); }, 15000);
+  const clkS = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Dhaka" })), h = d.getHours(), h12 = h % 12 || 12; return BNd(`${h12}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`); };
+  { const c0 = document.getElementById("attclock"); if (c0) c0.textContent = clkS(); }
+  clearInterval(S.attClock); S.attClock = setInterval(() => { const c = document.getElementById("attclock"); if (!c) return clearInterval(S.attClock); c.textContent = clkS(); }, 1000);
   const asd = main.querySelector("#attset"); if (asd) asd.ontoggle = () => { S.attSetOpen = asd.open; };
   const ald = main.querySelector("#attlunch"); if (ald) ald.ontoggle = () => { S.attLunchOpen = ald.open; };
   // প্রতিদিনের হিসাব (কর্মচারী: নিজের; অ্যাডমিন: নাম বাছলে)
