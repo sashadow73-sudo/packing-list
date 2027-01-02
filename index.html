@@ -2106,11 +2106,12 @@ async function viewWork(main) {
       const P = people.filter(p => items.some(x => x.user_id === p.id)).map(p => ({ p, m: monthSum(p.id) })).sort((x, y) => (y.m?.t ?? -1) - (x.m?.t ?? -1));
       const col = (t) => t == null ? "#f8fafc" : t >= 80 ? "#bbf7d0" : t >= 60 ? "#dcfce7" : t >= 40 ? "#fef3c7" : t >= 20 ? "#fed7aa" : "#fecaca";
       return `<div class="card wkrankcard">${head}
-      <p class="mute" style="margin:4px 0 8px;font-size:12.5px">প্রতিটা ঘরে সেদিনের মোট (কাজ ৬০ + হাজিরা ৪০ = ১০০)। ঘরে মাউস রাখলে ভাগ দেখাবে, চাপলে সেদিনের কাজ খুলবে। সবুজ = ভালো, লাল = কম।</p>
+      <p class="mute" style="margin:4px 0 8px;font-size:12.5px">প্রতিটা ঘরে সেদিনের মোট (কাজ ৬০ + হাজিরা ৪০ = ১০০)। ঘরে মাউস রাখলে ভাগ দেখাবে, চাপলে সেদিনের কাজ খুলবে। সবুজ = ভালো, লাল = কম। 🎁 = ছুটির দিনে বাসা থেকে করা কাজের বোনাস (মোটের বাইরে আলাদা)।</p>
       ${days.length ? `<div class="tw"><table class="wkgrid2"><thead><tr><th style="text-align:left">নাম</th>${days.map(d => `<th title="${d}${workDay(d) ? "" : " — ছুটির দিন, বোনাস"}" style="${workDay(d) ? "" : "color:#b45309"}">${workDay(d) ? "" : "🎁"}${BN(+d.slice(8))}<br><small>${new Date(d + "T12:00:00").toLocaleDateString("bn-BD", { weekday: "narrow" })}</small></th>`).join("")}<th>মোট</th><th>%</th></tr></thead><tbody>
       ${P.map(({ p, m }) => `<tr><td style="text-align:left;white-space:nowrap"><b>${esc(nm(p))}</b></td>${days.map(d => { const off = !workDay(d), w = off && !didWork(p.id, d) ? null : dayWorkPts(p.id, d), a = off ? null : dayAttPts(p.id, d), t = w == null && a == null ? null : (w ?? 0) + (a ?? 0);
+          if (off) return `<td data-cell="${p.id}|${d}" style="background:${t == null ? "#f8fafc" : "#fffbeb"};color:#b45309;border:1px dashed ${t == null ? "transparent" : "#fcd34d"}" title="${esc(nm(p))} · ${d} — ছুটির দিন, বাসা থেকে কাজ\nবোনাস ${w ?? 0}/৬০ (সর্বোচ্চের বাইরে)">${t == null ? "—" : "🎁 +" + BN(t)}</td>`;
           return `<td data-cell="${p.id}|${d}" style="background:${col(t)}" title="${esc(nm(p))} · ${d}\nকাজ ${w ?? "—"}/৬০ · হাজিরা ${a ?? "—"}/৪০">${t == null ? "—" : BN(t)}</td>`; }).join("")}
-        <td><b>${m ? BN(m.t) : "—"}</b><span class="mute" style="font-size:11px">${m ? "/" + BN(m.max) : ""}</span></td><td><b>${m && m.max ? BN(Math.round(m.t / m.max * 100)) + "%" : "—"}</b></td></tr>`).join("")}
+        <td><b>${m ? BN(m.t - (m.bonus || 0)) : "—"}</b><span class="mute" style="font-size:11px">${m ? "/" + BN(m.max) : ""}</span>${m && m.bonus ? `<div style="font-size:11px;color:#b45309;font-weight:700">🎁 +${BN(m.bonus)} বোনাস</div>` : ""}</td><td><b>${m && m.max ? BN(Math.round((m.t - (m.bonus || 0)) / m.max * 100)) + "%" : "—"}</b></td></tr>`).join("")}
       </tbody></table></div>` : `<p class="mute">এই মাসে এখনো কোনো কাজের দিন যায়নি।</p>`}</div>`;
     }
     return `<div class="card wkrankcard">${head}
