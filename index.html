@@ -2120,7 +2120,7 @@ async function viewWork(main) {
     }
     return `<div class="card wkrankcard">${head}
     <p class="mute" style="margin:4px 0 4px;font-size:12.5px">${mode === "day" ? `${rd !== today ? "📅 " + rdLabel + " হিসাব। " : ""}মোট (১০০) = কাজের নম্বর (৬০-এর মধ্যে, যত % কাজ তার ৬০ ভাগ) + হাজিরার নম্বর (৪০-এর মধ্যে)।${rd === today ? " সারাদিন কাজ জমা দিলে বাড়বে।" : ""}` : "মাসের মোট = প্রতিদিনের মোট নম্বর যোগ করে (প্রতিদিন কাজ ৬০ + হাজিরা ৪০ = ১০০)।"}${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
-    ${(() => { try { return localStorage.getItem("rk2") === "1"; } catch (e) { return false; } })() ? `<div class="rk2list">${rows.map((r, i) => {
+    ${(() => { try { return localStorage.getItem("rk2") !== "0"; } catch (e) { return false; } })() ? `<div class="rk2list">${rows.map((r, i) => {
       const tp = r.t >= 0 && r.max ? Math.round(r.t / r.max * 100) : 0, wp = r.w != null && r.wmax ? Math.min(100, Math.round(r.w / r.wmax * 100)) : 0, ap = r.ap != null && r.amax ? Math.round(r.ap / r.amax * 100) : 0;
       const tc = tp >= 80 ? "#10b981" : tp >= 60 ? "#22c55e" : tp >= 40 ? "#f59e0b" : "#ef4444";
       const hue = [...String(r.p.id)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
@@ -2469,7 +2469,7 @@ async function viewWork(main) {
   const wkrdEl = main.querySelector("#wkrd"); if (wkrdEl) wkrdEl.onchange = (e) => { const d = e.target.value || today; S.wkRankDay = d; S.wkMonth = d.slice(0, 7); viewWork(main); };
   main.querySelectorAll("[data-cell]").forEach(c => c.onclick = () => { const [u, d] = c.dataset.cell.split("|"); S.wkWho = u; S.wkDay = d; S.wkAuto = false; if (S.tab === "scores") go("work"); else viewWork(main).then(() => main.querySelector(".wkhero")?.scrollIntoView({ behavior: "smooth" })); });
   main.classList.toggle("only-rank", S.tab === "scores");
-  main.classList.toggle("wk2", (() => { try { return localStorage.getItem("rk2") === "1"; } catch (e) { return false; } })());
+  main.classList.toggle("wk2", (() => { try { return localStorage.getItem("rk2") !== "0"; } catch (e) { return false; } })());
   main.querySelector("#wkwho").onchange = (e) => { S.wkWho = e.target.value; S.wkAuto = false; viewWork(main); };
   main.querySelectorAll("[data-pick]").forEach(tr => tr.onclick = () => { S.wkWho = tr.dataset.pick; S.wkAuto = false; if ((S.wkRankMode || "day") === "day" && S.wkRankDay) S.wkDay = S.wkRankDay; if (S.tab === "scores") go("work"); else viewWork(main); });
   main.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { S.wkRankMode = b.dataset.rm; viewWork(main); });
