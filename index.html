@@ -1959,6 +1959,18 @@ async function viewWork(main) {
     .wkc.strip [data-body] .info{margin-bottom:6px!important}
     .wkteam .num b{color:#c2410c}
     .wkteam .info{font-size:12.5px;color:#9a3412;line-height:1.6}
+    .rk2list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:8px}
+    .rk2{background:#fff;border:1px solid #eef2f7;border-radius:18px;padding:12px 14px;cursor:pointer;transition:.15s;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+    .rk2:hover{transform:translateY(-1px);box-shadow:0 10px 24px -14px rgba(15,23,42,.35)} .rk2.sel{border-color:#86efac;background:linear-gradient(180deg,#f0fdf4,#fff)}
+    .rk2top{display:flex;align-items:center;gap:12px}
+    .rk2ring{--p:0;--c:#10b981;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;background:conic-gradient(var(--c) calc(var(--p)*1%),#e5e7eb 0)}
+    .rk2av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px;border:2px solid #fff}
+    .rk2nm{flex:1;min-width:0;display:flex;flex-direction:column} .rk2nm b{font-size:15.5px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .rk2nm small{font-size:11.5px;color:#64748b;font-weight:600}
+    .rk2tot{text-align:right;line-height:1} .rk2tot b{font-size:26px;font-weight:800} .rk2tot small{font-size:12px;color:#94a3b8;font-weight:600}
+    .rk2bars{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding-top:10px;border-top:1px dashed #e2e8f0}
+    .rk2b{display:grid;grid-template-columns:1fr auto;gap:4px 6px;align-items:center;font-size:11.5px;color:#64748b;font-weight:600}
+    .rk2b i{grid-column:1/-1;grid-row:2;height:7px;border-radius:9px;background:#eef2f7;overflow:hidden;display:block} .rk2b i em{display:block;height:100%;border-radius:9px}
+    .rk2b b{grid-column:2;grid-row:1;font-size:13.5px;color:#0f172a} .rk2b b small{font-size:10.5px;color:#94a3b8}
     .wkrank{width:100%;border-collapse:separate;border-spacing:0 6px}
     @media (max-width:640px){
       .wkrankcard .tw{overflow:visible} .wkrank,.wkrank tbody{display:block}
@@ -2084,14 +2096,25 @@ async function viewWork(main) {
     }
     return `<div class="card wkrankcard">${head}
     <p class="mute" style="margin:4px 0 4px;font-size:12.5px">${mode === "day" ? `${rd !== today ? "📅 " + rdLabel + " হিসাব। " : ""}মোট (১০০) = কাজের নম্বর (৬০-এর মধ্যে, যত % কাজ তার ৬০ ভাগ) + হাজিরার নম্বর (৪০-এর মধ্যে)।${rd === today ? " সারাদিন কাজ জমা দিলে বাড়বে।" : ""}` : "মাসের মোট = প্রতিদিনের মোট নম্বর যোগ করে (প্রতিদিন কাজ ৬০ + হাজিরা ৪০ = ১০০)।"}${adm ? " নামে চাপলে তার কাজ নিচে দেখাবে।" : ""}</p>
-    <div class="tw"><table class="wkrank"><tbody>
+    ${(() => { try { return localStorage.getItem("rk2") === "1"; } catch (e) { return false; } })() ? `<div class="rk2list">${rows.map((r, i) => {
+      const tp = r.t >= 0 && r.max ? Math.round(r.t / r.max * 100) : 0, wp = r.w != null && r.wmax ? Math.min(100, Math.round(r.w / r.wmax * 100)) : 0, ap = r.ap != null && r.amax ? Math.round(r.ap / r.amax * 100) : 0;
+      const tc = tp >= 80 ? "#10b981" : tp >= 60 ? "#22c55e" : tp >= 40 ? "#f59e0b" : "#ef4444";
+      const hue = [...String(r.p.id)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+      return `<div class="rk2 ${r.p.id === who ? "sel" : ""}" ${adm ? `data-pick="${r.p.id}"` : ""}>
+        <div class="rk2top"><span class="rk2ring" style="--p:${tp};--c:${tc}"><span class="rk2av" style="background:linear-gradient(135deg,hsl(${hue} 65% 45%),hsl(${(hue + 40) % 360} 70% 38%))">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span></span>
+          <div class="rk2nm"><b>${esc(nm(r.p))}</b>${adm && r.t >= 0 ? `<small>${["🥇 প্রথম", "🥈 দ্বিতীয়", "🥉 তৃতীয়"][i] || BN(i + 1) + " নম্বরে"}</small>` : ""}</div>
+          <div class="rk2tot" style="color:${r.t >= 0 ? tc : "#94a3b8"}"><b>${r.t >= 0 ? BN(r.t) : "—"}</b><small>/${BN(r.max || DMAX)}</small></div></div>
+        ${adm ? `<div class="rk2bars">
+          <div class="rk2b"><span>💼 কাজ</span><i><em style="width:${wp}%;background:linear-gradient(90deg,#fbbf24,#f59e0b)"></em></i><b>${r.w == null ? "—" : BN(r.w)}<small>/${BN(r.wmax || WMAX)}</small></b></div>
+          <div class="rk2b"><span>🕘 হাজিরা</span><i><em style="width:${ap}%;background:linear-gradient(90deg,#34d399,#0f766e)"></em></i><b>${r.ap == null ? "—" : BN(r.ap)}<small>/${BN(r.amax || AMAX)}</small></b></div></div>` : ""}
+      </div>`; }).join("")}</div></div>` : `    <div class="tw"><table class="wkrank"><tbody>
     ${rows.map((r, i) => `<tr ${adm ? `data-pick="${r.p.id}"` : ""} class="${r.p.id === who ? "sel" : ""}"><td style="width:34px;font-size:18px">${adm && r.t >= 0 ? (["🥇", "🥈", "🥉"][i] || `<span class="mute">${i + 1}</span>`) : ""}</td>
         <td><span class="av">${esc(nm(r.p).trim().charAt(0).toUpperCase())}</span><b>${esc(nm(r.p))}</b></td>
         ${!adm ? `<td></td>` : `<td><span class="mute" style="font-size:12px">${mode === "day" ? rdLabel + " কাজ" : "মাসের কাজ"}</span><br>${r.w != null ? bar(Math.round(r.w / (r.wmax || 100) * 100), mode === "day" ? "#f59e0b" : "") : `<span class="mute" style="font-size:12.5px">${items.some(x => x.user_id === r.p.id && x.active) ? "হিসাব শুরু হয়নি" : "কাজের ঘর নেই"}</span>`}</td>
         <td><span class="mute" style="font-size:12px">${mode === "day" ? rdLabel + " হাজিরা" : "মাসের হাজিরা"}</span><br>${r.ap == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.ap}</b><span class="mute">/${r.amax}</span>`}</td>
         <td><span class="mute" style="font-size:12px">কাজের নম্বর</span><br>${r.w == null ? `<span class="mute">—</span>` : `<b style="font-size:16px">${r.w}</b><span class="mute">/${r.wmax}</span>`}</td>`}
         <td style="text-align:right"><span class="mute" style="font-size:11px">মোট</span><br><span class="tot">${r.t >= 0 ? r.t : "—"}</span><span class="mute">/${r.max || DMAX}</span></td></tr>`).join("")}
-    </tbody></table></div></div>`;
+    </tbody></table></div></div>`}`;
   })() : ""}
   <div class="wkhero">
     <div style="position:relative;z-index:1;flex:1;min-width:220px">
