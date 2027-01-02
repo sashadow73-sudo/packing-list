@@ -1959,6 +1959,25 @@ async function viewWork(main) {
     .wkc.strip [data-body] .info{margin-bottom:6px!important}
     .wkteam .num b{color:#c2410c}
     .wkteam .info{font-size:12.5px;color:#9a3412;line-height:1.6}
+    /* ===== নতুন ডিজাইন (কাজের কার্ড) — .wk2 ===== */
+    .wk2 .wkgrid{gap:16px}
+    .wk2 .wkc{--ac:#0f766e;--acs:#ccfbf1;position:relative;overflow:hidden;background:#fff!important;border:1px solid #edf1f6!important;border-left:1px solid #edf1f6!important;border-radius:20px;padding:18px 18px 16px;gap:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 28px -20px rgba(15,23,42,.25)}
+    .wk2 .wkc:before{content:"";position:absolute;left:0;top:0;right:0;height:4px;background:linear-gradient(90deg,var(--ac),color-mix(in srgb,var(--ac) 40%,#fff))}
+    .wk2 .wkc.g-post{--ac:#7c3aed;--acs:#ede9fe} .wk2 .wkc.g-order{--ac:#ea580c;--acs:#ffedd5} .wk2 .wkc.g-web{--ac:#2563eb;--acs:#dbeafe} .wk2 .wkc.g-store{--ac:#0d9488;--acs:#ccfbf1} .wk2 .wkc.g-office{--ac:#475569;--acs:#e2e8f0}
+    .wk2 .wkc:hover,.wk2 .wkc:focus-within{transform:translateY(-3px);border-color:color-mix(in srgb,var(--ac) 35%,#fff)!important;box-shadow:0 2px 4px rgba(15,23,42,.05),0 20px 36px -22px color-mix(in srgb,var(--ac) 70%,transparent)}
+    .wk2 .wkc .ico{width:46px;height:46px;border-radius:14px;background:var(--acs)!important;box-shadow:none!important;font-size:21px}
+    .wk2 .wkc .tt{font-size:15.5px;font-weight:700;color:#0f172a} .wk2 .wkc .meta{font-size:11.5px;color:#94a3b8;font-weight:600}
+    .wk2 .wkc .ok{background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 4px 10px -4px rgba(5,150,105,.6)}
+    .wk2 .wkc .num b{font-size:34px;font-weight:800;letter-spacing:-.5px;color:#0f172a} .wk2 .wkc .num span{font-size:17px;color:#94a3b8} .wk2 .wkc .num small{color:#94a3b8}
+    .wk2 .wkc .bar{height:10px;background:#f1f5f9;box-shadow:inset 0 1px 2px rgba(15,23,42,.06)} .wk2 .wkc .bar i{background:linear-gradient(90deg,color-mix(in srgb,var(--ac) 55%,#fff),var(--ac))} .wk2 .wkc .bar.full i{background:linear-gradient(90deg,#34d399,#059669)}
+    .wk2 .wkc.done{border-color:#bbf7d0!important;box-shadow:0 0 0 3px #dcfce7,0 12px 28px -20px rgba(5,150,105,.5)}
+    .wk2 .wkc.wkteam{background:#fff!important} .wk2 .wkteam .num b{color:var(--ac)} .wk2 .wkteam .info{color:#64748b;font-size:12px;background:#f8fafc;border-radius:12px;padding:8px 10px}
+    .wk2 .wkstep,.wk2 .wkmoney .in{background:#f8fafc;border:1px solid #eef2f7;border-radius:16px} .wk2 .wkstep button{color:var(--ac);border-radius:12px}
+    .wk2 .wkmoney button,.wk2 .wkadd button,.wk2 .wkc.g-order .wkmoney button,.wk2 .wkc.g-post .wkadd button{background:linear-gradient(135deg,var(--ac),color-mix(in srgb,var(--ac) 70%,#000));border-radius:16px;box-shadow:0 6px 14px -8px var(--ac)}
+    .wk2 .wkadd textarea{border:1px dashed color-mix(in srgb,var(--ac) 35%,#cbd5e1);border-radius:16px;background:#fcfdff}
+    .wk2 .wkchip{background:#fff;border-color:#eef2f7;border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+    .wk2 .wkup{border-color:color-mix(in srgb,var(--ac) 35%,#cbd5e1);border-radius:16px} .wk2 .wkup:hover{border-color:var(--ac);color:var(--ac);background:var(--acs)}
+    .wk2 .wkgh{border-bottom:0;margin:14px 2px 0;padding:0} .wk2 .wkgh b{font-size:17px}
     .rk2list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:8px}
     .rk2{background:#fff;border:1px solid #eef2f7;border-radius:18px;padding:12px 14px;cursor:pointer;transition:.15s;box-shadow:0 1px 2px rgba(15,23,42,.04)}
     .rk2:hover{transform:translateY(-1px);box-shadow:0 10px 24px -14px rgba(15,23,42,.35)} .rk2.sel{border-color:#86efac;background:linear-gradient(180deg,#f0fdf4,#fff)}
@@ -2423,6 +2442,7 @@ async function viewWork(main) {
   const wkrdEl = main.querySelector("#wkrd"); if (wkrdEl) wkrdEl.onchange = (e) => { const d = e.target.value || today; S.wkRankDay = d; S.wkMonth = d.slice(0, 7); viewWork(main); };
   main.querySelectorAll("[data-cell]").forEach(c => c.onclick = () => { const [u, d] = c.dataset.cell.split("|"); S.wkWho = u; S.wkDay = d; S.wkAuto = false; if (S.tab === "scores") go("work"); else viewWork(main).then(() => main.querySelector(".wkhero")?.scrollIntoView({ behavior: "smooth" })); });
   main.classList.toggle("only-rank", S.tab === "scores");
+  main.classList.toggle("wk2", (() => { try { return localStorage.getItem("rk2") === "1"; } catch (e) { return false; } })());
   main.querySelector("#wkwho").onchange = (e) => { S.wkWho = e.target.value; S.wkAuto = false; viewWork(main); };
   main.querySelectorAll("[data-pick]").forEach(tr => tr.onclick = () => { S.wkWho = tr.dataset.pick; S.wkAuto = false; if ((S.wkRankMode || "day") === "day" && S.wkRankDay) S.wkDay = S.wkRankDay; if (S.tab === "scores") go("work"); else viewWork(main); });
   main.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { S.wkRankMode = b.dataset.rm; viewWork(main); });
