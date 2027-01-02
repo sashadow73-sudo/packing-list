@@ -2145,6 +2145,27 @@ async function viewWork(main) {
     </div>
     <div class="wkring" id="wkring"><div><b id="wkringv">০%</b><small>আজ</small></div></div>
   </div>
+  ${adm && myItems.length ? (() => {   // অ্যাডমিন: একজনের পুরো মাস — কোন দিন কত পেল (শুধু অ্যাডমিন)
+    const rowsM = []; let sw = 0, sa = 0, sb = 0, nd = 0;
+    for (let k = 1; k <= mEnd; k++) { const d = S.wkMonth + "-" + String(k).padStart(2, "0"); if (d > today) break; if (cfg.start_day && d < cfg.start_day) continue;
+      const wd = workDay(d);
+      if (!wd) { if (!didWork(who, d)) continue; const b = dayWorkPts(who, d) || 0; if (!b) continue; sb += b; rowsM.push({ d, bonus: b }); continue; }
+      const w = dayWorkPts(who, d), a = dayAttPts(who, d); if (w == null && a == null) continue;
+      const e = attEval(att.find(x => x.user_id === who && x.day === d), attCfgFor(cfg, attPers.find(x => x.user_id === who)), d, H, attLv.find(x => x.user_id === who && x.day === d));
+      nd++; sw += w ?? 0; sa += a ?? 0; rowsM.push({ d, w, a, t: (w ?? 0) + (a ?? 0), e });
+    }
+    if (!rowsM.length) return "";
+    const mlabel = new Date(S.wkMonth + "-15T12:00:00").toLocaleDateString("bn-BD", { month: "long", year: "numeric" });
+    const cc = (t) => t >= 80 ? "#047857" : t >= 60 ? "#16a34a" : t >= 40 ? "#b45309" : "#dc2626";
+    return `<details class="card wkbrk wkmon"><summary><b>📅 ${esc(nm(whoP))} — ${mlabel}-এর প্রতিদিনের নম্বর</b><span class="mute" style="margin-left:auto;font-size:13px">মোট ${BN(sw + sa)}/${BN(nd * DMAX)}${sb ? " + 🎁" + BN(sb) : ""} · খুলুন ▾</span></summary>
+      <table class="wkbt"><thead><tr><th>দিন</th><th class="n">কাজ /৬০</th><th class="n">হাজিরা /৪০</th><th class="n">মোট /১০০</th></tr></thead><tbody>
+      ${rowsM.map(r => { const dl = new Date(r.d + "T12:00:00").toLocaleDateString("bn-BD", { day: "numeric", month: "short", weekday: "short" });
+        if (r.bonus != null) return `<tr data-mday="${r.d}" style="background:#fffbeb;cursor:pointer"><td>🎁 ${dl} <span class="mute" style="font-size:11.5px">(ছুটির দিন, বাসা থেকে)</span></td><td class="n" style="color:#b45309"><b>+${BN(r.bonus)}</b></td><td class="n mute">—</td><td class="n" style="color:#b45309"><b>বোনাস</b></td></tr>`;
+        const at = r.e.st === "absent" ? "আসেনি" : r.e.st === "leave" ? "ছুটি" : r.e.st === "late" ? "দেরি" : "";
+        return `<tr data-mday="${r.d}" style="cursor:pointer${r.d === S.wkDay ? ";background:#ecfdf5" : ""}"><td>${dl}${r.d === today ? ' <span class="mute" style="font-size:11px">(চলছে)</span>' : ""}</td><td class="n">${r.w == null ? "—" : BN(r.w)}</td><td class="n">${r.a == null ? "—" : BN(r.a)}${at ? ` <span style="font-size:11px;color:${r.e.st === "absent" ? "#dc2626" : "#b45309"}">${at}</span>` : ""}</td><td class="n"><b style="color:${cc(r.t)}">${BN(r.t)}</b></td></tr>`; }).join("")}
+      <tr class="sum tot"><td>${BN(nd)} দিনের মোট</td><td class="n"><b>${BN(sw)}</b>/${BN(nd * WMAX)}</td><td class="n"><b>${BN(sa)}</b>/${BN(nd * AMAX)}</td><td class="n"><b>${BN(sw + sa)}</b>/${BN(nd * DMAX)}${sb ? `<div style="font-size:11px;color:#b45309">🎁 +${BN(sb)} বোনাস</div>` : ""}</td></tr>
+      </tbody></table><p class="mute" style="font-size:12px;margin:6px 0 0">কোনো দিনে চাপলে সেই দিনের কাজ আর "কোথায় কত" হিসাব খুলবে। উপরে মাস বদলাতে "নম্বরের হিসাব → মাসিক" থেকে মাস বেছে নিন।</p></details>`;
+  })() : ""}
   ${adm && myItems.length ? (() => {   // অ্যাডমিন: কেউ জিজ্ঞেস করলে দেখানোর জন্য — ওই দিনের প্রতিটা ঘরে কত পেল
     const d = S.wkDay, its = itemsOn(who, d).filter(i => i.active && i.points > 0);
     const why = (i) => { const k = i.kind;
@@ -2435,6 +2456,7 @@ async function viewWork(main) {
   ring();
 
   // ---- নেভিগেশন ----
+  main.querySelectorAll("[data-mday]").forEach(tr => tr.onclick = () => { S.wkDay = tr.dataset.mday; S.wkOpenBrk = true; viewWork(main).then(() => { const x = main.querySelector(".wkbrk:not(.wkmon)"); if (x) { x.open = true; x.scrollIntoView({ behavior: "smooth", block: "start" }); } }); });
   main.querySelector("[data-fri]")?.addEventListener("click", () => { S.wkDay = yday; viewWork(main); });
   main.querySelector("[data-tod]")?.addEventListener("click", () => { S.wkDay = today; viewWork(main); });
   main.querySelector("#wkd").onchange = (e) => { S.wkDay = e.target.value > today ? today : (e.target.value || today); viewWork(main); };
